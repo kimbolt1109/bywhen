@@ -54,6 +54,15 @@
     en: {
       late: "Pay on time", pay: "How to pay", terms: "Korean words on this bill", copy: "Copy summary", copied: "Copied",
       srcFrom: "from: ", srcAmount: "Amount: ", srcDue: "Due date: ", copyReply: "Copy reply",
+      cAmount: "Amount", cDue: "Due date", cLeft: "Time left", cReceipt: "Trust receipt",
+      cReceiptNote: "Exact lines I read (account/phone numbers masked):", cAllLines: "All evidence lines",
+      cReply: "Suggested reply", cFromLine: "From the line:", cConfirm: "I checked these numbers against my bill.",
+      cReminder: "Reminder", cIcs: "Download reminder (.ics)",
+      lineAmount: "Amount line: ", lineDue: "Due line: ", lineLate: "Late amount line: ", lineNone: "(none)",
+      noLines: "No matching lines found.",
+      daysToday: "due today",
+      daysLeft: (n) => `${n} day${n === 1 ? "" : "s"} left`,
+      daysOver: (n) => `${n} day${n === 1 ? "" : "s"} overdue`,
       photoBtn: "Photo of a paper bill",
       photoHint: "Take or choose a photo. It is read on this device and is never uploaded. The first photo downloads a reading tool (about PHOTO_MB MB).",
       photoPrep: "Preparing your photo…",
@@ -65,6 +74,15 @@
     zh: {
       late: "按时付款", pay: "怎么付款", terms: "账单上的韩语词", copy: "复制摘要", copied: "已复制",
       srcFrom: "来源：", srcAmount: "金额：", srcDue: "到期日：", copyReply: "复制回复",
+      cAmount: "金额", cDue: "到期日", cLeft: "剩余时间", cReceipt: "核对凭据",
+      cReceiptNote: "我读到的原文行（账号和电话号码已隐藏）：", cAllLines: "全部原文行",
+      cReply: "建议回复", cFromLine: "来源行：", cConfirm: "我已对照账单核对这些数字。",
+      cReminder: "提醒", cIcs: "下载提醒 (.ics)",
+      lineAmount: "金额行：", lineDue: "到期日行：", lineLate: "逾期金额行：", lineNone: "（无）",
+      noLines: "没有找到匹配的行。",
+      daysToday: "今天到期",
+      daysLeft: (n) => `还剩 ${n} 天`,
+      daysOver: (n) => `已逾期 ${n} 天`,
       photoBtn: "拍摄纸质账单",
       photoHint: "拍照或选择一张照片。照片只在本设备上识别，不会上传。第一次使用会下载识别工具（约 PHOTO_MB MB）。",
       photoPrep: "正在处理照片…",
@@ -76,6 +94,15 @@
     vi: {
       late: "Trả đúng hạn", pay: "Cách thanh toán", terms: "Từ tiếng Hàn trên hóa đơn", copy: "Sao chép tóm tắt", copied: "Đã sao chép",
       srcFrom: "từ dòng: ", srcAmount: "Số tiền: ", srcDue: "Hạn: ", copyReply: "Sao chép",
+      cAmount: "Số tiền", cDue: "Hạn thanh toán", cLeft: "Còn lại", cReceipt: "Bằng chứng đối chiếu",
+      cReceiptNote: "Những dòng gốc tôi đã đọc (số tài khoản/số điện thoại đã được che):", cAllLines: "Tất cả các dòng gốc",
+      cReply: "Câu trả lời gợi ý", cFromLine: "Từ dòng:", cConfirm: "Tôi đã đối chiếu các con số này với hóa đơn.",
+      cReminder: "Nhắc hẹn", cIcs: "Tải nhắc hẹn (.ics)",
+      lineAmount: "Dòng số tiền: ", lineDue: "Dòng hạn: ", lineLate: "Dòng số tiền trễ hạn: ", lineNone: "(không có)",
+      noLines: "Không tìm thấy dòng phù hợp.",
+      daysToday: "Đến hạn hôm nay",
+      daysLeft: (n) => `Còn ${n} ngày`,
+      daysOver: (n) => `Quá hạn ${n} ngày`,
       photoBtn: "Chụp ảnh hóa đơn giấy",
       photoHint: "Chụp hoặc chọn một ảnh. Ảnh chỉ được đọc ngay trên thiết bị này và không bao giờ được tải lên. Ảnh đầu tiên sẽ tải công cụ đọc ảnh (khoảng PHOTO_MB MB).",
       photoPrep: "Đang chuẩn bị ảnh…",
@@ -198,17 +225,21 @@
     $("bill-type").textContent = r.bill_label[state.lang] || r.bill_label.en;
     $("fact-amount").textContent = r.amount_krw === null ? "—" : fmtWon(r.amount_krw);
     $("fact-due").textContent = r.due_date || "—";
+    const SL = LABELS[state.lang] || LABELS.en;
+    document.querySelectorAll("[data-i18n]").forEach((el) => {
+      const text = SL[el.getAttribute("data-i18n")];
+      if (typeof text === "string") el.textContent = text;
+    });
     $("fact-days").textContent =
       r.days_left === null
         ? "—"
         : r.days_left === 0
-          ? "due today"
+          ? SL.daysToday
           : r.days_left > 0
-            ? `${r.days_left} day${r.days_left === 1 ? "" : "s"} left`
-            : `${-r.days_left} day${r.days_left === -1 ? "" : "s"} overdue`;
+            ? SL.daysLeft(r.days_left)
+            : SL.daysOver(-r.days_left);
 
     // Peer feedback (@john-2, v2): show where the amount came from next to the amount, not only the due line.
-    const SL = LABELS[state.lang] || LABELS.en;
     const showSrc = function (id, line) {
       const el = $(id);
       el.textContent = line ? SL.srcFrom + line : "";
@@ -223,16 +254,16 @@
     $("evidence-primary").textContent =
       r.evidence.due_line && !sameLine && r.evidence.amount_line
         ? SL.srcDue + r.evidence.due_line
-        : r.evidence.primary_line || "(none)";
+        : r.evidence.primary_line || SL.lineNone;
     const list = $("evidence-list");
     list.textContent = "";
     const lines = [];
-    if (r.evidence.amount_line) lines.push("Amount line: " + r.evidence.amount_line);
+    if (r.evidence.amount_line) lines.push(SL.lineAmount + r.evidence.amount_line);
     if (r.evidence.due_line && r.evidence.due_line !== r.evidence.amount_line) {
-      lines.push("Due line: " + r.evidence.due_line);
+      lines.push(SL.lineDue + r.evidence.due_line);
     }
-    if (r.late) lines.push("Late amount line: " + r.late.line);
-    if (!lines.length) lines.push("No matching lines found.");
+    if (r.late) lines.push(SL.lineLate + r.late.line);
+    if (!lines.length) lines.push(SL.noLines);
     for (const line of lines) {
       const li = document.createElement("li");
       li.textContent = line;

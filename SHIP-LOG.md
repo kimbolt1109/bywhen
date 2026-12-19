@@ -3,7 +3,18 @@
 Every version below lists what changed and why. Peer notes are quoted word for word when a change comes from one.
 Times are KST (UTC+9).
 Repo versions run one ahead of the Merry Shipmas app: repo v2 was shipped there as app v1, v3 as app v2, v4 as app v3,
-v5 as app v4.
+v5 as app v4, v6 as app v5.
+
+## v6 (2026-12-20, the result card was still half English)
+
+Why: in 中文 or Tiếng Việt mode the reply, the late-fee box and the glossary were translated, but the labels a reader
+scans first were not: "Amount", "Due date", "Time left", "6 days left", "Trust receipt", the evidence lines and the
+"I checked these numbers" box. A Vietnamese or Chinese reader had to read English to find the two numbers that matter.
+
+- Every fixed label on the result card now follows the language picker: facts, days left ("Còn 6 ngày", "还剩 6 天"),
+  trust receipt, evidence lines, suggested reply, how-to-pay source line, confirm box and reminder.
+- Tests: the browser end-to-end test switches the electricity result to Tiếng Việt, then 中文, then back to English and
+  checks the labels and the days-left text each time.
 
 ## v5 (2026-12-20, the "I will not guess" answer had to be retyped)
 

@@ -81,9 +81,9 @@
           </div>
 
           <dl class="facts">
-            <div><dt>Amount</dt><dd id="fact-amount">—</dd><dd class="fact-src" id="fact-amount-src" hidden></dd></div>
-            <div><dt>Due date</dt><dd id="fact-due">—</dd><dd class="fact-src" id="fact-due-src" hidden></dd></div>
-            <div><dt>Time left</dt><dd id="fact-days">—</dd></div>
+            <div><dt data-i18n="cAmount">Amount</dt><dd id="fact-amount">—</dd><dd class="fact-src" id="fact-amount-src" hidden></dd></div>
+            <div><dt data-i18n="cDue">Due date</dt><dd id="fact-due">—</dd><dd class="fact-src" id="fact-due-src" hidden></dd></div>
+            <div><dt data-i18n="cLeft">Time left</dt><dd id="fact-days">—</dd></div>
           </dl>
 
           <div class="alert late" id="late-box" hidden>
@@ -92,19 +92,19 @@
           </div>
 
           <div class="receipt" id="receipt">
-            <h3>Trust receipt</h3>
-            <p class="muted">Exact lines I read (account/phone numbers masked):</p>
+            <h3 data-i18n="cReceipt">Trust receipt</h3>
+            <p class="muted" data-i18n="cReceiptNote">Exact lines I read (account/phone numbers masked):</p>
             <blockquote id="evidence-amount" hidden></blockquote>
             <blockquote id="evidence-primary"></blockquote>
             <details id="evidence-more">
-              <summary>All evidence lines</summary>
+              <summary data-i18n="cAllLines">All evidence lines</summary>
               <ul id="evidence-list"></ul>
             </details>
           </div>
 
           <div class="reply" id="reply-box">
             <div class="reply-head">
-              <h3>Suggested reply</h3>
+              <h3 data-i18n="cReply">Suggested reply</h3>
               <button type="button" id="copy-reply-btn" class="ghost">Copy reply</button>
             </div>
             <p id="reply-text"></p>
@@ -113,7 +113,7 @@
           <div class="pay" id="pay-box" hidden>
             <h3 id="pay-title">How to pay</h3>
             <p id="pay-text"></p>
-            <p class="muted small">From the line: <span id="pay-line" lang="ko"></span></p>
+            <p class="muted small"><span data-i18n="cFromLine">From the line:</span> <span id="pay-line" lang="ko"></span></p>
           </div>
 
           <div class="terms" id="terms-box" hidden>
@@ -122,14 +122,14 @@
           </div>
 
           <div class="confirm-row" id="confirm-row">
-            <label><input type="checkbox" id="confirm-check" /> I checked these numbers against my bill.</label>
+            <label><input type="checkbox" id="confirm-check" /> <span data-i18n="cConfirm">I checked these numbers against my bill.</span></label>
             <button type="button" id="copy-btn" class="ghost">Copy summary</button>
           </div>
 
           <div class="reminder" id="reminder-box" hidden>
-            <h3>Reminder</h3>
+            <h3 data-i18n="cReminder">Reminder</h3>
             <p id="reminder-text"></p>
-            <button type="button" id="ics-btn" class="primary">Download reminder (.ics)</button>
+            <button type="button" id="ics-btn" class="primary" data-i18n="cIcs">Download reminder (.ics)</button>
           </div>
         </div>
       </section>
@@ -137,7 +137,7 @@
 
     <footer class="foot">
       <p>
-        ByWhen v5 · free, no login. Reads amounts in won (원, ₩, KRW) and Korean, ISO and short dates; prefers the
+        ByWhen v6 · free, no login. Reads amounts in won (원, ₩, KRW) and Korean, ISO and short dates; prefers the
         on-time amount (납기내) over the late amount (납기후); spots auto-debit, virtual-account, giro and bank-transfer
         payment lines. Photos of paper bills are read on your device. If the amount or due date is missing it says so
         and never guesses. Sample bills are synthetic.

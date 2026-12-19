@@ -137,6 +137,19 @@ class BrowserFlowTests(unittest.TestCase):
                 for ko in ("납기내", "납기후", "사용기간", "납부기한"):
                     self.assertIn(ko, terms)
 
+                # The whole result card follows the chosen language, not only the reply.
+                page.select_option("#lang", "vi")
+                page.wait_for_function("document.querySelector('[data-i18n=cAmount]').textContent === 'Số tiền'")
+                self.assertRegex(page.inner_text("#fact-days"), r"^Còn \d+ ngày$")
+                self.assertEqual(page.locator("[data-i18n=cReceipt]").inner_text(), "Bằng chứng đối chiếu")
+                self.assertIn("Dòng số tiền: ", page.locator("#evidence-list").text_content() or "")
+                page.select_option("#lang", "zh")
+                page.wait_for_function("document.querySelector('[data-i18n=cAmount]').textContent === '金额'")
+                self.assertRegex(page.inner_text("#fact-days"), r"^还剩 \d+ 天$")
+                page.select_option("#lang", "en")
+                page.wait_for_function("document.querySelector('[data-i18n=cAmount]').textContent === 'Amount'")
+                self.assertRegex(page.inner_text("#fact-days"), r"^\d+ days? left$")
+
                 page.click('[data-sample="phone"]')
                 page.wait_for_function("document.getElementById('fact-amount').textContent === '₩56,700'")
                 self.assertTrue(page.locator("#late-box").is_hidden())
