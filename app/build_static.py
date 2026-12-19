@@ -26,6 +26,8 @@ def build(out=None):
     shutil.copy2(APP / "public" / "styles.css", out / "styles.css")
     shutil.copy2(APP / "engine.js", out / "engine.js")
     (out / "api" / "health").write_text(json.dumps(STATIC_HEALTH) + "\n", encoding="utf-8")
+    # GitHub Pages serves this folder; without .nojekyll it runs Jekyll over the files.
+    (out / ".nojekyll").write_bytes(b"")
     return out
 
 
