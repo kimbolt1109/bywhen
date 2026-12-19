@@ -2,7 +2,22 @@
 
 Every version below lists what changed and why. Peer notes are quoted word for word when a change comes from one.
 Times are KST (UTC+9).
-Repo versions run one ahead of the Merry Shipmas app: repo v2 was shipped there as app v1, v3 as app v2, v4 as app v3.
+Repo versions run one ahead of the Merry Shipmas app: repo v2 was shipped there as app v1, v3 as app v2, v4 as app v3,
+v5 as app v4.
+
+## v5 (2026-12-20, the "I will not guess" answer had to be retyped)
+
+Peer note from @duc-34 on app v3 (Merry Shipmas feedback, 2026-12-19 23:49 KST), word for word:
+"The incomplete sample was even better — it refused to guess, listed what's missing, and offered a safe next step. A
+one-tap copy of that action line would make it complete."
+
+(The same note quotes "₹1,842, due 28 Dec", which ByWhen never shows: the electricity sample reads ₩48,520. I asked the
+tester where they saw it.)
+
+- New "Copy reply" button on the suggested reply, for every result: OK, check-the-date, and the incomplete "I will not
+  guess" answer. Labels in EN, 中文 and Tiếng Việt.
+- On phones the facts grid now wraps to two columns, so the due date no longer splits across two lines.
+- Tests: the browser end-to-end test copies the incomplete reply and reads it back from the clipboard.
 
 ## v4 (2026-12-20, a peer tester could not see where the amount came from)
 

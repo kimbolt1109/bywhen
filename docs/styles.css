@@ -185,6 +185,15 @@ details { margin-top: 8px; font-size: 13px; color: var(--muted); }
 details ul { margin: 6px 0 0; padding-left: 18px; overflow-wrap: anywhere; }
 
 .reply p { margin: 0; white-space: pre-wrap; }
+.reply-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0 0 6px;
+}
+.reply-head h3 { margin: 0; }
+.reply-head button { white-space: nowrap; }
 .confirm-row {
   margin: 12px 0;
   font-size: 14px;

@@ -58,7 +58,7 @@ class BrowserFlowTests(unittest.TestCase):
             wait_health(base)
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
-                page = browser.new_page(accept_downloads=True)
+                page = browser.new_page(accept_downloads=True, permissions=["clipboard-read", "clipboard-write"])
                 block_counter(page)
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
@@ -108,6 +108,13 @@ class BrowserFlowTests(unittest.TestCase):
                 self.assertTrue(page.locator("#reminder-box").is_hidden())
                 self.assertEqual(page.locator("#fact-amount").inner_text(), "—")
                 self.assertEqual(page.locator("#fact-due").inner_text(), "—")
+                # Peer feedback (@duc-34): the "will not guess" next step can be copied in one tap.
+                self.assertTrue(page.locator("#copy-reply-btn").is_visible())
+                page.click("#copy-reply-btn")
+                page.wait_for_function("document.getElementById('copy-reply-btn').textContent === 'Copied'")
+                copied = page.evaluate("navigator.clipboard.readText()")
+                self.assertEqual(copied, page.inner_text("#reply-text"))
+                self.assertIn("will not guess", copied)
 
                 page.click('[data-sample="electricity"]')
                 page.wait_for_function("document.getElementById('fact-amount').textContent === '₩48,520'")

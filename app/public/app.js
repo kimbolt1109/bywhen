@@ -53,7 +53,7 @@
   const LABELS = {
     en: {
       late: "Pay on time", pay: "How to pay", terms: "Korean words on this bill", copy: "Copy summary", copied: "Copied",
-      srcFrom: "from: ", srcAmount: "Amount: ", srcDue: "Due date: ",
+      srcFrom: "from: ", srcAmount: "Amount: ", srcDue: "Due date: ", copyReply: "Copy reply",
       photoBtn: "Photo of a paper bill",
       photoHint: "Take or choose a photo. It is read on this device and is never uploaded. The first photo downloads a reading tool (about PHOTO_MB MB).",
       photoPrep: "Preparing your photo…",
@@ -64,7 +64,7 @@
     },
     zh: {
       late: "按时付款", pay: "怎么付款", terms: "账单上的韩语词", copy: "复制摘要", copied: "已复制",
-      srcFrom: "来源：", srcAmount: "金额：", srcDue: "到期日：",
+      srcFrom: "来源：", srcAmount: "金额：", srcDue: "到期日：", copyReply: "复制回复",
       photoBtn: "拍摄纸质账单",
       photoHint: "拍照或选择一张照片。照片只在本设备上识别，不会上传。第一次使用会下载识别工具（约 PHOTO_MB MB）。",
       photoPrep: "正在处理照片…",
@@ -75,7 +75,7 @@
     },
     vi: {
       late: "Trả đúng hạn", pay: "Cách thanh toán", terms: "Từ tiếng Hàn trên hóa đơn", copy: "Sao chép tóm tắt", copied: "Đã sao chép",
-      srcFrom: "từ dòng: ", srcAmount: "Số tiền: ", srcDue: "Hạn: ",
+      srcFrom: "từ dòng: ", srcAmount: "Số tiền: ", srcDue: "Hạn: ", copyReply: "Sao chép",
       photoBtn: "Chụp ảnh hóa đơn giấy",
       photoHint: "Chụp hoặc chọn một ảnh. Ảnh chỉ được đọc ngay trên thiết bị này và không bao giờ được tải lên. Ảnh đầu tiên sẽ tải công cụ đọc ảnh (khoảng PHOTO_MB MB).",
       photoPrep: "Đang chuẩn bị ảnh…",
@@ -148,6 +148,7 @@
     $("pay-title").textContent = L.pay;
     $("terms-title").textContent = L.terms;
     $("copy-btn").textContent = L.copy;
+    $("copy-reply-btn").textContent = L.copyReply;
 
     const lateBox = $("late-box");
     lateBox.hidden = !(r.late && r.advice.late);
@@ -562,6 +563,20 @@
     };
     if (navigator.clipboard && navigator.clipboard.writeText) {
       navigator.clipboard.writeText(summaryText(r)).then(done, () => {});
+    }
+  });
+
+  // Peer feedback (@duc-34, v3): one tap to copy the reply, including the "I will not guess" next step.
+  $("copy-reply-btn").addEventListener("click", () => {
+    const r = state.result;
+    if (!r || !r.reply) return;
+    const L = LABELS[state.lang] || LABELS.en;
+    const done = () => {
+      $("copy-reply-btn").textContent = L.copied;
+      setTimeout(() => ($("copy-reply-btn").textContent = L.copyReply), 1500);
+    };
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(r.reply).then(done, () => {});
     }
   });
 
