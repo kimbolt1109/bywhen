@@ -3,6 +3,34 @@
 Every version below lists what changed and why. Peer notes are quoted word for word when a change comes from one.
 Times are KST (UTC+9).
 
+## v3 (2026-12-19, most Korean bills are on paper)
+
+Why: apartment 관리비 notices and 지로 electricity and gas slips arrive on paper, so there was no text to paste. The
+paste box was the hardest step for a real user. v3 reads a photo of the bill, on the device.
+
+- New "Photo of a paper bill" button (EN, 中文, Tiếng Việt). The photo is shrunk to about 2000 px on its long edge, turned
+  to grayscale with a contrast stretch, then read with Tesseract.js 5.1.1 (Korean + English) in a Web Worker.
+- The OCR library, its WebAssembly core and the language data are loaded from jsDelivr only when a photo is chosen,
+  never on page load. About 7 MB the first time (6.85 MB measured); nothing is downloaded for pasted text. The photo
+  itself is never sent anywhere.
+- Progress is shown ("Reading your photo on this device… 42%"), the page stays usable, and only one photo is read at a
+  time.
+- New `normalizeOcrText` clean-up before the normal analysis: joins letter-spaced Hangul ("납 기 내 금 액") and split bill
+  words, fixes O/0 and l/1 inside amounts and dates, and 48.520원 to 48,520원, only next to 원, KRW or ₩ and only when
+  the result is a valid amount or calendar date. Anything it cannot justify (a bad digit grouping, a leading "l" that
+  may be a table border) is left as read, and a missing amount or due date still gives the "I will not guess" answer.
+- The recognised text goes into the paste box and gets the usual analysis, with a note above the result: "Read from
+  your photo — check each number against the paper bill." The trust receipt still shows the source line of each number.
+- If the CDN or OCR fails (offline, blocked), a friendly message suggests the phone's own text copy (iPhone Live Text,
+  Google Lens "copy text") and pasting it.
+- Tesseract.js defaults to "one block of text", which dropped the table cells of the test bill; the app now uses
+  page-segmentation mode 4 (single column).
+- Added the anonymous Merry Shipmas visit counter (one `u.js` line). It is blocked in every browser test.
+- Tests: 29 Node tests (6 new, for the OCR clean-up), 30 prep checks unchanged, 6 browser tests (4 new). The online
+  one draws a synthetic Korean bill, uploads it through the file input on the built static site and gets the on-time
+  amount (48,520원) and the due date (2026-12-24) back. On this machine that took about 2 to 3 seconds including the
+  first download. Only a synthetic bill has been tried so far, not real phone photos.
+
 ## v2 (2026-12-19, real Korean bills print two amounts)
 
 Why: Korean utility and maintenance bills often print an on-time amount (납기내) and a bigger late amount (납기후).
@@ -35,4 +63,4 @@ each number.
 
 ## Next
 
-- Photo reading in the browser.
+- Try photo reading on real phone photos of real bills; so far only a synthetic bill has been read.

@@ -13,6 +13,7 @@ import time
 import unittest
 import urllib.request
 
+from bywhen_pw import block_counter, is_counter_noise
 from playwright.sync_api import sync_playwright
 
 APP_DIR = pathlib.Path(__file__).resolve().parents[1]
@@ -58,9 +59,10 @@ class BrowserFlowTests(unittest.TestCase):
             with sync_playwright() as p:
                 browser = p.chromium.launch(headless=True)
                 page = browser.new_page(accept_downloads=True)
+                block_counter(page)
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
-                page.on("console", lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" else None)
+                page.on("console", lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" and not is_counter_noise(msg) else None)
                 page.goto(base + "/?today=2026-12-18")
                 page.wait_for_function("document.getElementById('mode-badge').textContent.includes('Local server online')")
 

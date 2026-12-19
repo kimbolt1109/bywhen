@@ -382,6 +382,81 @@
     return `This looks like a ${type}. Amount: ${amt}. Due: ${result.due_date}${days}. I read: "${quote}" — please confirm before paying.`;
   }
 
+  // ---- OCR clean-up -------------------------------------------------------
+  // Tesseract reads Korean bills well but leaves two kinds of noise that stop the parser:
+  // spaces between Hangul syllables and look-alike letters inside numbers. Every rule below
+  // only fires on a shape it can justify; anything else is left exactly as read, because a
+  // wrong number is worse than no number.
+
+  // Bill words OCR likes to split ("납 부 기 한"). Joined only when this exact syllable
+  // sequence appears with a gap and is not part of a longer Hangul word.
+  const OCR_KEYWORDS = [
+    "납기내", "납기후", "납기일", "납부기한", "납부마감", "마감일", "납부일", "납부금액", "청구금액",
+    "합계", "가상계좌", "자동이체", "입금계좌", "납부계좌", "연체료", "가산금", "예금주", "사용기간",
+    "관리비", "고지서", "지로",
+  ];
+  const OCR_KEYWORD_RES = OCR_KEYWORDS.map(function (word) {
+    return new RegExp("(?<![가-힣])" + Array.from(word).join("[ \\t]?") + "(?![가-힣])", "g");
+  });
+  // Three or more single syllables in a row ("납 기 내") is letter-spaced text, not Korean words.
+  const OCR_SPACED_RUN_RE = /(?<![가-힣])[가-힣](?:[ \t][가-힣]){2,}(?![가-힣])/g;
+  // An amount (digit first, so a stray border mark before it is never turned into a 1) that sits
+  // right next to 원, KRW or ₩.
+  const OCR_AMOUNT_RE = /((?:₩|KRW)[ \t]*)?(?<![0-9A-Za-z.,])([0-9](?:[0-9OoIl,.]*[0-9OoIl])?)(?![0-9A-Za-z])([ \t]*(?:원|KRW))?/g;
+  const OCR_DATE_NUM_RE = /(?<![0-9A-Za-z.])([0-9][0-9OoIl]{3})([.\-/])([0-9OoIl]{1,2})\2([0-9OoIl]{1,2})(?![0-9A-Za-z])/g;
+  const OCR_DATE_KO_RE = /(?<![0-9A-Za-z])([0-9][0-9OoIl]?)([ \t]*월[ \t]*)([0-9OoIl]{1,2})([ \t]*일)/g;
+
+  function ocrDigits(s) {
+    return s.replace(/[Oo]/g, "0").replace(/[Il]/g, "1");
+  }
+
+  function fixOcrAmount(match, prefix, token, suffix) {
+    if (!prefix && !suffix) return match;
+    let amount = ocrDigits(token);
+    if (/^\d{1,3}(?:\.\d{3})+$/.test(amount)) amount = amount.replace(/\./g, ",");
+    if (!/^(?:[1-9]\d{0,2}(?:,\d{3})+|[1-9]\d*|0)$/.test(amount)) return match;
+    return (prefix || "") + amount + (suffix || "");
+  }
+
+  function fixOcrDateNumeric(match, year, sep, month, day) {
+    if (!/[OoIl]/.test(match)) return match;
+    const y = ocrDigits(year);
+    const m = ocrDigits(month);
+    const d = ocrDigits(day);
+    if (!/^20\d\d$/.test(y) || !makeIso(Number(y), Number(m), Number(d))) return match;
+    return y + sep + m + sep + d;
+  }
+
+  function fixOcrDateKorean(match, month, mid, day, tail) {
+    if (!/[OoIl]/.test(match)) return match;
+    const m = ocrDigits(month);
+    const d = ocrDigits(day);
+    if (!makeIso(2000, Number(m), Number(d))) return match;
+    return m + mid + d + tail;
+  }
+
+  function normalizeOcrText(text) {
+    if (typeof text !== "string") return "";
+    let out = text
+      .replace(/[\u200b-\u200d\u2060\ufeff]/g, "")
+      .replace(/\r\n?/g, "\n")
+      .replace(/[\u00a0\u3000]/g, " ")
+      .replace(/[０-９]/g, function (c) { return String.fromCharCode(c.charCodeAt(0) - 0xfee0); })
+      .replace(/，/g, ",")
+      .replace(/．/g, ".")
+      .replace(/￦/g, "₩")
+      .replace(/[ \t]+/g, " ")
+      .replace(/ +\n/g, "\n");
+    out = out.replace(OCR_SPACED_RUN_RE, function (run) { return run.replace(/[ \t]/g, ""); });
+    for (const re of OCR_KEYWORD_RES) {
+      out = out.replace(re, function (hit) { return hit.replace(/[ \t]/g, ""); });
+    }
+    out = out.replace(OCR_AMOUNT_RE, fixOcrAmount);
+    out = out.replace(OCR_DATE_NUM_RE, fixOcrDateNumeric);
+    out = out.replace(OCR_DATE_KO_RE, fixOcrDateKorean);
+    return out.trim();
+  }
+
   function analyzeBill(text, options) {
     const opts = options || {};
     const today = opts.today || todayIso();
@@ -445,6 +520,7 @@
     mask: mask,
     detectBillType: detectBillType,
     analyzeBill: analyzeBill,
+    normalizeOcrText: normalizeOcrText,
     buildAdvice: buildAdvice,
     addDays: addDays,
     daysBetween: daysBetween,

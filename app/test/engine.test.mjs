@@ -198,3 +198,93 @@ test("addDays works across month and year boundaries", () => {
   assert.equal(engine.addDays("2026-12-28", 7), "2027-01-04");
   assert.equal(engine.addDays("2026-12-26", -3), "2026-12-23");
 });
+
+test("OCR clean-up joins letter-spaced Hangul so the parser finds amount, due date and late amount", () => {
+  const ocr = [
+    "한 국 전 력 전 기 요 금 고 지 서",
+    "납 기 내 금 액 48,520원",
+    "납 기 후 금 액 49,970원",
+    "납 부 기 한 2026.12.24",
+  ].join("\n");
+  const clean = engine.normalizeOcrText(ocr);
+  assert.equal(clean, "한국전력전기요금고지서\n납기내금액 48,520원\n납기후금액 49,970원\n납부기한 2026.12.24");
+  const r = engine.analyzeBill(clean, { today: "2026-12-18", lang: "en" });
+  assert.equal(r.status, "ok");
+  assert.equal(r.amount_krw, 48520);
+  assert.equal(r.due_date, "2026-12-24");
+  assert.equal(r.late.amount_krw, 49970);
+  // Without the clean-up the parser would not find the keywords at all.
+  assert.equal(engine.analyzeBill(ocr, { today: "2026-12-18", lang: "en" }).late, null);
+});
+
+test("OCR clean-up joins a split bill keyword and a split giro or virtual-account word", () => {
+  assert.equal(engine.normalizeOcrText("납부 기 한 12월 26일"), "납부기한 12월 26일");
+  assert.equal(engine.normalizeOcrText("합 계 148,320원"), "합계 148,320원");
+  assert.equal(engine.normalizeOcrText("지 로 납부 가능"), "지로 납부 가능");
+  const r = engine.analyzeBill(engine.normalizeOcrText("합 계 148,320원\n납부 기 한 2027년 1월 10일\n가 상 계 좌 302-1234-5678-91"), {
+    today: "2026-12-18",
+    lang: "en",
+  });
+  assert.equal(r.amount_krw, 148320);
+  assert.equal(r.due_date, "2027-01-10");
+  assert.equal(r.payment.method, "virtual_account");
+});
+
+test("OCR clean-up repairs look-alike digits and the thousands separator only next to 원, KRW or ₩", () => {
+  assert.equal(engine.normalizeOcrText("청구금액 1O,5OO원"), "청구금액 10,500원");
+  assert.equal(engine.normalizeOcrText("합계 48.520원"), "합계 48,520원");
+  assert.equal(engine.normalizeOcrText("합계 1.234.567원"), "합계 1,234,567원");
+  assert.equal(engine.normalizeOcrText("KRW 1l,500"), "KRW 11,500");
+  assert.equal(engine.normalizeOcrText("납부금액 ₩4８,520"), "납부금액 ₩48,520");
+  assert.equal(engine.normalizeOcrText("납부금액 １２３，４５０ 원"), "납부금액 123,450 원");
+  const r = engine.analyzeBill("납부금액 3O,OOO원\n납부기한 2O26.l2.24", { today: "2026-12-18", lang: "en" });
+  assert.equal(r.status, "incomplete");
+  const fixed = engine.analyzeBill(engine.normalizeOcrText("납부금액 3O,OOO원\n납부기한 2O26.l2.24"), { today: "2026-12-18", lang: "en" });
+  assert.equal(fixed.status, "ok");
+  assert.equal(fixed.amount_krw, 30000);
+  assert.equal(fixed.due_date, "2026-12-24");
+});
+
+test("OCR clean-up repairs look-alike digits inside dates and keeps a valid calendar date", () => {
+  assert.equal(engine.normalizeOcrText("납부기한 12월 2l일"), "납부기한 12월 21일");
+  assert.equal(engine.normalizeOcrText("납부기한 1O월 1O일"), "납부기한 10월 10일");
+  assert.equal(engine.normalizeOcrText("납부기한 2O27/Ol/lO"), "납부기한 2027/01/10");
+  // not a real calendar date after the swap: left as read
+  assert.equal(engine.normalizeOcrText("납부기한 2O26.l3.24"), "납부기한 2O26.l3.24");
+  assert.equal(engine.normalizeOcrText("납부기한 l3월 4O일"), "납부기한 l3월 4O일");
+});
+
+test("OCR clean-up leaves anything it cannot justify exactly as read", () => {
+  const untouched = [
+    "청구금액 4,8520원", // wrong digit grouping: no guessing which comma is wrong
+    "합계 l48,520원", // a leading l may be a table border, not a 1
+    "합계 |48,520원",
+    "₩ l2,000",
+    "O원 Il원", // letters only
+    "이자율 1.500% 적용 / 고객센터 1588-1234 / 계좌 302-1234-5678-91",
+    "문의 02-1234-5678 / 연체 시 가산금 1.500",
+    "합 계산 방법 안내", // two words, not the word 합계
+    "하지 로그인 필요", // not the word 지로
+    "이번 달 납부금액 123,450원 / 납부기한 12월 26일", // clean text stays as it is
+    "납부기한 l2월 26일",
+  ];
+  for (const t of untouched) assert.equal(engine.normalizeOcrText(t), t, t);
+});
+
+test("OCR clean-up is idempotent, tolerates non-strings and keeps the 'will not guess' path", () => {
+  const messy = "납 기 내 금 액 1O,5OO원\n납 부 기 한 2O26.l2.24";
+  const once = engine.normalizeOcrText(messy);
+  assert.equal(engine.normalizeOcrText(once), once);
+  assert.equal(engine.normalizeOcrText(null), "");
+  assert.equal(engine.normalizeOcrText(undefined), "");
+  assert.equal(engine.normalizeOcrText(""), "");
+
+  const noNumbers = engine.analyzeBill(engine.normalizeOcrText("납 기 내 금 액\n납 부 기 한"), { today: "2026-12-18", lang: "en" });
+  assert.equal(noNumbers.status, "incomplete");
+  assert.deepEqual(noNumbers.missing, ["amount", "due"]);
+  assert.match(noNumbers.reply, /will not guess/i);
+
+  const noDate = engine.analyzeBill(engine.normalizeOcrText("납 기 내 금 액 48,520원"), { today: "2026-12-18", lang: "en" });
+  assert.equal(noDate.status, "incomplete");
+  assert.deepEqual(noDate.missing, ["due"]);
+});

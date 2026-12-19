@@ -51,12 +51,39 @@
   }
 
   const LABELS = {
-    en: { late: "Pay on time", pay: "How to pay", terms: "Korean words on this bill", copy: "Copy summary", copied: "Copied" },
-    zh: { late: "按时付款", pay: "怎么付款", terms: "账单上的韩语词", copy: "复制摘要", copied: "已复制" },
-    vi: { late: "Trả đúng hạn", pay: "Cách thanh toán", terms: "Từ tiếng Hàn trên hóa đơn", copy: "Sao chép tóm tắt", copied: "Đã sao chép" },
+    en: {
+      late: "Pay on time", pay: "How to pay", terms: "Korean words on this bill", copy: "Copy summary", copied: "Copied",
+      photoBtn: "Photo of a paper bill",
+      photoHint: "Take or choose a photo. It is read on this device and is never uploaded. The first photo downloads a reading tool (about PHOTO_MB MB).",
+      photoPrep: "Preparing your photo…",
+      photoLoading: "Downloading the reading tool (first photo only)…",
+      photoReading: "Reading your photo on this device…",
+      photoNote: "Read from your photo — check each number against the paper bill.",
+      photoFail: "Sorry, I could not read text from this photo here. The reading tool may be offline or blocked, or the photo may be too blurry. Your photo was not uploaded. Try your phone's own text copy instead: on iPhone open the photo and use Live Text to copy the text, on Android use Google Lens and choose Copy text. Then paste it into the box above.",
+    },
+    zh: {
+      late: "按时付款", pay: "怎么付款", terms: "账单上的韩语词", copy: "复制摘要", copied: "已复制",
+      photoBtn: "拍摄纸质账单",
+      photoHint: "拍照或选择一张照片。照片只在本设备上识别，不会上传。第一次使用会下载识别工具（约 PHOTO_MB MB）。",
+      photoPrep: "正在处理照片…",
+      photoLoading: "正在下载识别工具（仅第一张照片需要）…",
+      photoReading: "正在本设备上识别照片…",
+      photoNote: "从照片中识别——请对照纸质账单核对每个数字。",
+      photoFail: "抱歉，这里无法从这张照片中识别出文字。可能是识别工具离线或被拦截，也可能是照片不够清晰。照片没有被上传。请改用手机自带的文字复制：iPhone 打开照片后用“实况文本”复制文字，安卓用 Google Lens 并选择“复制文字”，然后粘贴到上面的文本框。",
+    },
+    vi: {
+      late: "Trả đúng hạn", pay: "Cách thanh toán", terms: "Từ tiếng Hàn trên hóa đơn", copy: "Sao chép tóm tắt", copied: "Đã sao chép",
+      photoBtn: "Chụp ảnh hóa đơn giấy",
+      photoHint: "Chụp hoặc chọn một ảnh. Ảnh chỉ được đọc ngay trên thiết bị này và không bao giờ được tải lên. Ảnh đầu tiên sẽ tải công cụ đọc ảnh (khoảng PHOTO_MB MB).",
+      photoPrep: "Đang chuẩn bị ảnh…",
+      photoLoading: "Đang tải công cụ đọc ảnh (chỉ ảnh đầu tiên)…",
+      photoReading: "Đang đọc ảnh ngay trên thiết bị này…",
+      photoNote: "Đọc từ ảnh của bạn — hãy đối chiếu từng con số với hóa đơn giấy.",
+      photoFail: "Rất tiếc, tôi không đọc được chữ từ ảnh này ở đây. Công cụ đọc ảnh có thể đang offline hoặc bị chặn, hoặc ảnh chưa đủ rõ. Ảnh của bạn không bị tải lên. Hãy dùng tính năng sao chép chữ có sẵn trên điện thoại: iPhone mở ảnh rồi dùng Live Text (Văn bản trực tiếp) để sao chép chữ, Android dùng Google Lens rồi chọn Sao chép văn bản. Sau đó dán vào ô phía trên.",
+    },
   };
 
-  const state = { result: null, lang: "en" };
+  const state = { result: null, lang: "en", fromPhoto: false };
 
   function fmtWon(n) {
     return "₩" + Number(n).toLocaleString("en-US");
@@ -146,6 +173,7 @@
     const r = state.result;
     const empty = $("empty-state");
     const box = $("result");
+    $("photo-note").hidden = !(r && state.fromPhoto);
     if (!r) {
       empty.hidden = false;
       box.hidden = true;
@@ -218,6 +246,7 @@
     btn.addEventListener("click", () => {
       const key = btn.getAttribute("data-sample");
       $("bill-text").value = samples(today())[key] || "";
+      state.fromPhoto = false;
       analyze();
     });
   });
@@ -225,14 +254,252 @@
   $("analyze-btn").addEventListener("click", analyze);
 
   $("lang").addEventListener("change", () => {
+    applyPhotoLabels();
     if (state.result) analyze();
   });
 
   $("clear-btn").addEventListener("click", () => {
     $("bill-text").value = "";
     state.result = null;
+    state.fromPhoto = false;
+    hidePhotoStatus();
     render();
   });
+
+  // Pasting new text replaces the photo text, so the "read from your photo" note no longer applies.
+  $("bill-text").addEventListener("paste", () => {
+    state.fromPhoto = false;
+  });
+
+  // ---- Photo of a paper bill: OCR on this device (Tesseract.js, loaded only when a photo is chosen) ----
+  const TESSERACT_VERSION = "5.1.1";
+  const TESSERACT_URL = "https://cdn.jsdelivr.net/npm/tesseract.js@" + TESSERACT_VERSION + "/dist/tesseract.min.js";
+  const TESSERACT_SRI = "sha384-GJqSu7vueQ9qN0E9yLPb3Wtpd7OrgK8KmYzC8T1IysG1bcvxvIO4qtYR/D3A991F";
+  const OCR_WORKER_PATH = "https://cdn.jsdelivr.net/npm/tesseract.js@" + TESSERACT_VERSION + "/dist/worker.min.js";
+  const OCR_CORE_PATH = "https://cdn.jsdelivr.net/npm/tesseract.js-core@" + TESSERACT_VERSION;
+  const OCR_LANGS = "kor+eng";
+  const OCR_MAX_EDGE = 2000;
+  const PHOTO_DOWNLOAD_MB = "7";
+  const SCRIPT_TIMEOUT_MS = 25000;
+  // Share of the overall progress bar for each Tesseract.js phase.
+  const OCR_PHASES = [
+    { match: /^loading tesseract core/, from: 5, to: 30, stage: "loading" },
+    { match: /^initializing tesseract/, from: 30, to: 32, stage: "reading" },
+    { match: /^loading language/, from: 32, to: 60, stage: "loading" },
+    { match: /^initializing api/, from: 60, to: 62, stage: "reading" },
+    { match: /^recognizing text/, from: 62, to: 100, stage: "reading" },
+  ];
+
+  let ocrBusy = false;
+  let tesseractPromise = null;
+
+  function photoLabels() {
+    return LABELS[$("lang").value] || LABELS.en;
+  }
+
+  // What the status box currently shows, so it can be redrawn when the reply language changes.
+  let photoView = null;
+
+  function applyPhotoLabels() {
+    const L = photoLabels();
+    $("photo-btn").textContent = L.photoBtn;
+    $("photo-hint").textContent = L.photoHint.replace("PHOTO_MB", PHOTO_DOWNLOAD_MB);
+    $("photo-note").textContent = L.photoNote;
+    if (photoView) drawPhotoStatus();
+  }
+
+  function drawPhotoStatus() {
+    const L = photoLabels();
+    const box = $("photo-status");
+    const { kind, percent } = photoView;
+    box.hidden = false;
+    box.classList.toggle("error", kind === "fail");
+    $("photo-progress").hidden = kind === "fail";
+    if (kind === "fail") {
+      $("photo-status-text").textContent = L.photoFail;
+      return;
+    }
+    const label = kind === "prep" ? L.photoPrep : kind === "loading" ? L.photoLoading : L.photoReading;
+    $("photo-status-text").textContent = label + (percent === null ? "" : " " + percent + "%");
+    $("photo-progress").value = percent === null ? 0 : percent;
+  }
+
+  function hidePhotoStatus() {
+    photoView = null;
+    $("photo-status").hidden = true;
+    $("photo-status").classList.remove("error");
+    $("photo-status-text").textContent = "";
+  }
+
+  function showPhotoProgress(kind, percent) {
+    photoView = { kind: kind, percent: percent };
+    drawPhotoStatus();
+  }
+
+  function showPhotoFailure() {
+    photoView = { kind: "fail", percent: null };
+    drawPhotoStatus();
+  }
+
+  function loadTesseract() {
+    if (window.Tesseract) return Promise.resolve(window.Tesseract);
+    if (tesseractPromise) return tesseractPromise;
+    tesseractPromise = new Promise((resolve, reject) => {
+      const script = document.createElement("script");
+      const timer = setTimeout(() => {
+        script.remove();
+        reject(new Error("reading tool did not load in time"));
+      }, SCRIPT_TIMEOUT_MS);
+      script.src = TESSERACT_URL;
+      script.integrity = TESSERACT_SRI;
+      script.crossOrigin = "anonymous";
+      script.async = true;
+      script.onload = () => {
+        clearTimeout(timer);
+        window.Tesseract ? resolve(window.Tesseract) : reject(new Error("reading tool missing after load"));
+      };
+      script.onerror = () => {
+        clearTimeout(timer);
+        reject(new Error("reading tool could not be loaded"));
+      };
+      document.head.appendChild(script);
+    }).catch((err) => {
+      tesseractPromise = null;
+      throw err;
+    });
+    return tesseractPromise;
+  }
+
+  async function decodeImage(file) {
+    if (typeof createImageBitmap === "function") {
+      try {
+        return await createImageBitmap(file, { imageOrientation: "from-image" });
+      } catch (err) {
+        // fall through to the <img> decoder
+      }
+    }
+    const url = URL.createObjectURL(file);
+    try {
+      const img = new Image();
+      img.src = url;
+      await img.decode();
+      return img;
+    } finally {
+      URL.revokeObjectURL(url);
+    }
+  }
+
+  // Grayscale, then stretch so the darkest 1% of pixels become black and the brightest 1% white.
+  function grayscaleContrast(imageData) {
+    const d = imageData.data;
+    const hist = new Uint32Array(256);
+    for (let i = 0; i < d.length; i += 4) {
+      const g = Math.round((d[i] * 299 + d[i + 1] * 587 + d[i + 2] * 114) / 1000);
+      d[i] = d[i + 1] = d[i + 2] = g;
+      hist[g] += 1;
+    }
+    const cut = (d.length / 4) * 0.01;
+    let lo = 0;
+    let acc = 0;
+    while (lo < 255 && (acc += hist[lo]) <= cut) lo += 1;
+    let hi = 255;
+    acc = 0;
+    while (hi > 0 && (acc += hist[hi]) <= cut) hi -= 1;
+    if (hi - lo < 40) return;
+    const scale = 255 / (hi - lo);
+    for (let i = 0; i < d.length; i += 4) {
+      const v = Math.max(0, Math.min(255, Math.round((d[i] - lo) * scale)));
+      d[i] = d[i + 1] = d[i + 2] = v;
+    }
+  }
+
+  async function prepareImage(file) {
+    const src = await decodeImage(file);
+    const sw = src.naturalWidth || src.width;
+    const sh = src.naturalHeight || src.height;
+    if (!sw || !sh) throw new Error("empty image");
+    const scale = Math.min(1, OCR_MAX_EDGE / Math.max(sw, sh));
+    const w = Math.max(1, Math.round(sw * scale));
+    const h = Math.max(1, Math.round(sh * scale));
+    const canvas = document.createElement("canvas");
+    canvas.width = w;
+    canvas.height = h;
+    const ctx = canvas.getContext("2d", { willReadFrequently: true });
+    ctx.imageSmoothingQuality = "high";
+    ctx.fillStyle = "#fff";
+    ctx.fillRect(0, 0, w, h);
+    ctx.drawImage(src, 0, 0, w, h);
+    if (typeof src.close === "function") src.close();
+    const pixels = ctx.getImageData(0, 0, w, h);
+    grayscaleContrast(pixels);
+    ctx.putImageData(pixels, 0, 0);
+    return canvas;
+  }
+
+  async function readPhoto(file) {
+    if (ocrBusy || !file) return;
+    ocrBusy = true;
+    $("photo-btn").disabled = true;
+    $("photo-btn").setAttribute("aria-busy", "true");
+    let worker = null;
+    try {
+      showPhotoProgress("prep", null);
+      const canvas = await prepareImage(file);
+      let shown = 1;
+      showPhotoProgress("loading", shown);
+      const Tesseract = await loadTesseract();
+      shown = 5;
+      showPhotoProgress("loading", shown);
+      worker = await Tesseract.createWorker(OCR_LANGS, 1, {
+        workerPath: OCR_WORKER_PATH,
+        corePath: OCR_CORE_PATH,
+        logger: (m) => {
+          const phase = OCR_PHASES.find((p) => p.match.test(m.status || ""));
+          if (!phase) return;
+          const pct = Math.max(shown, Math.min(99, Math.round(phase.from + (phase.to - phase.from) * (m.progress || 0))));
+          shown = pct;
+          showPhotoProgress(phase.stage, pct);
+        },
+      });
+      // Tesseract.js defaults to "one block of text", which drops the cells of a bill table.
+      // Mode 4 (one column, lines of any size) keeps each table row as one line.
+      await worker.setParameters({ tessedit_pageseg_mode: "4" });
+      const { data } = await worker.recognize(canvas);
+      const text = engine.normalizeOcrText(data && data.text);
+      if (!text) throw new Error("no text found in the photo");
+      $("bill-text").value = text;
+      state.fromPhoto = true;
+      hidePhotoStatus();
+      analyze();
+      $("result-title").scrollIntoView({ block: "start" });
+    } catch (err) {
+      console.warn("ByWhen photo reading failed:", err && err.message ? err.message : err);
+      showPhotoFailure();
+    } finally {
+      if (worker) {
+        try {
+          await worker.terminate();
+        } catch (err) {
+          // the page does not depend on the worker after a job
+        }
+      }
+      ocrBusy = false;
+      $("photo-btn").disabled = false;
+      $("photo-btn").removeAttribute("aria-busy");
+      $("photo-input").value = "";
+    }
+  }
+
+  $("photo-btn").addEventListener("click", () => {
+    if (!ocrBusy) $("photo-input").click();
+  });
+
+  $("photo-input").addEventListener("change", () => {
+    const file = $("photo-input").files && $("photo-input").files[0];
+    readPhoto(file);
+  });
+
+  applyPhotoLabels();
 
   $("confirm-check").addEventListener("change", () => {
     const r = state.result;
