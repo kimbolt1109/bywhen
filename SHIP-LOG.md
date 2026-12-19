@@ -2,6 +2,22 @@
 
 Every version below lists what changed and why. Peer notes are quoted word for word when a change comes from one.
 Times are KST (UTC+9).
+Repo versions run one ahead of the Merry Shipmas app: repo v2 was shipped there as app v1, v3 as app v2, v4 as app v3.
+
+## v4 (2026-12-20, a peer tester could not see where the amount came from)
+
+Peer note from @john-2 on app v2 (Merry Shipmas feedback, 2026-12-19 23:36 KST), word for word:
+"The electricity sample correctly separated ₩48,520 on time from ₩49,970 late, and the incomplete sample left both
+fields blank. The Trust receipt showed the due-date source first; show the amount source beside the main amount too,
+so I can verify both without expanding All evidence lines."
+
+- The Korean line each number came from now sits right under the amount and under the due date ("from: 납기내 금액
+  48,520원"), in English, 中文 and Tiếng Việt.
+- The trust receipt shows the amount line and the due-date line together, without opening "All evidence lines".
+- Fixed the English reply's article: "This looks like an electricity bill", not "a electricity bill".
+- The static build now writes `docs/.nojekyll` itself.
+- Tests: 31 Node tests (2 new), browser end-to-end test extended to the source lines and the reply wording; 30 prep
+  checks and 6 browser tests pass.
 
 ## v3 (2026-12-19, most Korean bills are on paper)
 

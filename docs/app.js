@@ -53,6 +53,7 @@
   const LABELS = {
     en: {
       late: "Pay on time", pay: "How to pay", terms: "Korean words on this bill", copy: "Copy summary", copied: "Copied",
+      srcFrom: "from: ", srcAmount: "Amount: ", srcDue: "Due date: ",
       photoBtn: "Photo of a paper bill",
       photoHint: "Take or choose a photo. It is read on this device and is never uploaded. The first photo downloads a reading tool (about PHOTO_MB MB).",
       photoPrep: "Preparing your photo…",
@@ -63,6 +64,7 @@
     },
     zh: {
       late: "按时付款", pay: "怎么付款", terms: "账单上的韩语词", copy: "复制摘要", copied: "已复制",
+      srcFrom: "来源：", srcAmount: "金额：", srcDue: "到期日：",
       photoBtn: "拍摄纸质账单",
       photoHint: "拍照或选择一张照片。照片只在本设备上识别，不会上传。第一次使用会下载识别工具（约 PHOTO_MB MB）。",
       photoPrep: "正在处理照片…",
@@ -73,6 +75,7 @@
     },
     vi: {
       late: "Trả đúng hạn", pay: "Cách thanh toán", terms: "Từ tiếng Hàn trên hóa đơn", copy: "Sao chép tóm tắt", copied: "Đã sao chép",
+      srcFrom: "từ dòng: ", srcAmount: "Số tiền: ", srcDue: "Hạn: ",
       photoBtn: "Chụp ảnh hóa đơn giấy",
       photoHint: "Chụp hoặc chọn một ảnh. Ảnh chỉ được đọc ngay trên thiết bị này và không bao giờ được tải lên. Ảnh đầu tiên sẽ tải công cụ đọc ảnh (khoảng PHOTO_MB MB).",
       photoPrep: "Đang chuẩn bị ảnh…",
@@ -203,7 +206,23 @@
             ? `${r.days_left} day${r.days_left === 1 ? "" : "s"} left`
             : `${-r.days_left} day${r.days_left === -1 ? "" : "s"} overdue`;
 
-    $("evidence-primary").textContent = r.evidence.primary_line || "(none)";
+    // Peer feedback (@john-2, v2): show where the amount came from next to the amount, not only the due line.
+    const SL = LABELS[state.lang] || LABELS.en;
+    const showSrc = function (id, line) {
+      const el = $(id);
+      el.textContent = line ? SL.srcFrom + line : "";
+      el.hidden = !line;
+    };
+    showSrc("fact-amount-src", r.evidence.amount_line);
+    showSrc("fact-due-src", r.evidence.due_line);
+    const sameLine = r.evidence.amount_line && r.evidence.amount_line === r.evidence.due_line;
+    const amountQuote = $("evidence-amount");
+    amountQuote.textContent = r.evidence.amount_line && !sameLine ? SL.srcAmount + r.evidence.amount_line : "";
+    amountQuote.hidden = !amountQuote.textContent;
+    $("evidence-primary").textContent =
+      r.evidence.due_line && !sameLine && r.evidence.amount_line
+        ? SL.srcDue + r.evidence.due_line
+        : r.evidence.primary_line || "(none)";
     const list = $("evidence-list");
     list.textContent = "";
     const lines = [];

@@ -81,8 +81,8 @@
           </div>
 
           <dl class="facts">
-            <div><dt>Amount</dt><dd id="fact-amount">—</dd></div>
-            <div><dt>Due date</dt><dd id="fact-due">—</dd></div>
+            <div><dt>Amount</dt><dd id="fact-amount">—</dd><dd class="fact-src" id="fact-amount-src" hidden></dd></div>
+            <div><dt>Due date</dt><dd id="fact-due">—</dd><dd class="fact-src" id="fact-due-src" hidden></dd></div>
             <div><dt>Time left</dt><dd id="fact-days">—</dd></div>
           </dl>
 
@@ -94,6 +94,7 @@
           <div class="receipt" id="receipt">
             <h3>Trust receipt</h3>
             <p class="muted">Exact lines I read (account/phone numbers masked):</p>
+            <blockquote id="evidence-amount" hidden></blockquote>
             <blockquote id="evidence-primary"></blockquote>
             <details id="evidence-more">
               <summary>All evidence lines</summary>
@@ -133,7 +134,7 @@
 
     <footer class="foot">
       <p>
-        ByWhen v3 · free, no login. Reads amounts in won (원, ₩, KRW) and Korean, ISO and short dates; prefers the
+        ByWhen v4 · free, no login. Reads amounts in won (원, ₩, KRW) and Korean, ISO and short dates; prefers the
         on-time amount (납기내) over the late amount (납기후); spots auto-debit, virtual-account, giro and bank-transfer
         payment lines. Photos of paper bills are read on your device. If the amount or due date is missing it says so
         and never guesses. Sample bills are synthetic.

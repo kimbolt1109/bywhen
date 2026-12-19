@@ -288,3 +288,21 @@ test("OCR clean-up is idempotent, tolerates non-strings and keeps the 'will not 
   assert.equal(noDate.status, "incomplete");
   assert.deepEqual(noDate.missing, ["due"]);
 });
+
+test("English reply uses 'an' before a vowel sound and 'a' otherwise", () => {
+  const today = "2026-12-18";
+  const elec = engine.analyzeBill("한국전력 전기요금\n납기내 금액 48,520원\n납부기한 2026.12.24", { today, lang: "en" });
+  assert.equal(elec.status, "ok");
+  assert.match(elec.reply, /^This looks like an electricity bill\./);
+  const phone = engine.analyzeBill("SKT 휴대폰 요금\n이번 달 납부금액 56,700원\n납부기한 2026-12-28", { today, lang: "en" });
+  assert.equal(phone.status, "ok");
+  assert.match(phone.reply, /^This looks like a /);
+  assert.doesNotMatch(phone.reply, /^This looks like an /);
+});
+
+test("evidence keeps separate amount and due lines so the UI can show both sources", () => {
+  const r = engine.analyzeBill("납기내 금액 48,520원\n납부기한 2026.12.24", { today: "2026-12-18", lang: "en" });
+  assert.match(r.evidence.amount_line, /48,520원/);
+  assert.match(r.evidence.due_line, /2026\.12\.24/);
+  assert.notEqual(r.evidence.amount_line, r.evidence.due_line);
+});

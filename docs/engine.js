@@ -337,6 +337,10 @@
     return mask(line).replace(/\s+/g, " ").trim();
   }
 
+  function enArticle(word) {
+    return /^[aeiou]/i.test(String(word || "")) ? "an" : "a";
+  }
+
   function daysPhrase(days, lang) {
     if (days === null) return "";
     if (lang === "zh") {
@@ -373,13 +377,13 @@
     if (result.status === "out_of_window") {
       if (L === "zh") return `这看起来是${type}：金额 ${amt}，日期 ${result.due_date}。这个日期不在正常账单窗口内，请先核对账单再付款。我读到：“${quote}”`;
       if (L === "vi") return `Đây có vẻ là ${type}: số tiền ${amt}, ngày ${result.due_date}. Ngày này nằm ngoài cửa sổ hóa đơn thông thường — hãy kiểm tra lại hóa đơn trước khi thanh toán. Tôi đọc được: "${quote}"`;
-      return `This looks like a ${type}: amount ${amt}, date ${result.due_date}. That date is outside the normal bill window — check the bill before paying. I read: "${quote}"`;
+      return `This looks like ${enArticle(type)} ${type}: amount ${amt}, date ${result.due_date}. That date is outside the normal bill window — check the bill before paying. I read: "${quote}"`;
     }
 
     const days = daysPhrase(result.days_left, L);
     if (L === "zh") return `这看起来是${type}。金额：${amt}。到期日：${result.due_date}${days}。我从账单中读到：“${quote}”——请确认无误后再付款。`;
     if (L === "vi") return `Đây có vẻ là ${type}. Số tiền: ${amt}. Hạn: ${result.due_date}${days}. Tôi đọc được: "${quote}" — vui lòng xác nhận trước khi thanh toán.`;
-    return `This looks like a ${type}. Amount: ${amt}. Due: ${result.due_date}${days}. I read: "${quote}" — please confirm before paying.`;
+    return `This looks like ${enArticle(type)} ${type}. Amount: ${amt}. Due: ${result.due_date}${days}. I read: "${quote}" — please confirm before paying.`;
   }
 
   // ---- OCR clean-up -------------------------------------------------------
