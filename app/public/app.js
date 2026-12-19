@@ -171,7 +171,7 @@
 
   function renderAdvice(r) {
     const L = LABELS[state.lang] || LABELS.en;
-    $("late-title").textContent = L.late;
+    $("late-title").textContent = (r.advice && r.advice.lateTitle) || L.late;
     $("pay-title").textContent = L.pay;
     $("terms-title").textContent = L.terms;
     $("copy-btn").textContent = L.copy;

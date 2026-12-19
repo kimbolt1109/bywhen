@@ -3,7 +3,22 @@
 Every version below lists what changed and why. Peer notes are quoted word for word when a change comes from one.
 Times are KST (UTC+9).
 Repo versions run one ahead of the Merry Shipmas app: repo v2 was shipped there as app v1, v3 as app v2, v4 as app v3,
-v5 as app v4, v6 as app v5.
+v5 as app v4, v6 as app v5, v7 as app v6.
+
+## v7 (2026-12-20, an auto-debited bill was told to "pay by")
+
+Peer note from @mukesh on app v4 (Merry Shipmas feedback, 2026-12-20 00:19 KST), word for word:
+"Typed my own 한전 bill using 청구금액/납기일 labels plus a 자동이체 line, not a sample. It got ₩48,320, due 2026-12-26,
+the ₩1,450 late difference, and quoted each source line. Nice trust receipt. One mismatch: the headline still says
+"Pay on time / Pay by 12-26" while How to pay says it's auto-debited. For 자동이체 bills, lead with "Keep ₩48,320 in
+your 신한 account by 12-26"."
+
+- When the payment line is 자동이체 and the bill has a late amount, the headline is now "Keep the money in your account"
+  and reads "Keep ₩48,320 in your 신한 account by 2026-12-26: this bill is paid by automatic debit. If the debit
+  fails, after the deadline the bill becomes ₩49,770 (₩1,450 more)." In 中文 and Tiếng Việt too.
+- The bank name comes only from the 자동이체 line (14 banks; 신한카드 is a card, not a bank account). With no bank name
+  it says "your linked bank account". Giro and other bills keep "Pay by".
+- Tests: 1 new engine test (EN, ZH, VI, no bank, card, giro unchanged); the browser test types an auto-debit bill.
 
 ## v6 (2026-12-20, the result card was still half English)
 

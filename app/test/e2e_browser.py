@@ -155,6 +155,20 @@ class BrowserFlowTests(unittest.TestCase):
                 self.assertTrue(page.locator("#late-box").is_hidden())
                 self.assertIn("자동이체", page.inner_text("#pay-text"))
                 self.assertNotIn("110-123-456789", page.content())
+
+                # Peer feedback (@mukesh): an auto-debited bill leads with "keep the money in the account".
+                page.fill("#bill-text", "전기요금 고지서\n납기내 금액 48,320원 / 납기후 금액 49,770원\n"
+                          "납부기한 2026.12.30\n자동이체 신한은행 110-987-654321")
+                page.click("#analyze-btn")
+                page.wait_for_function("document.getElementById('fact-amount').textContent === '₩48,320'")
+                self.assertTrue(page.locator("#late-box").is_visible())
+                self.assertEqual(page.inner_text("#late-title"), "Keep the money in your account")
+                self.assertIn("Keep ₩48,320 in your 신한 account by 2026-12-30", page.inner_text("#late-text"))
+                page.select_option("#lang", "vi")
+                page.wait_for_function("document.getElementById('late-title').textContent === 'Giữ đủ tiền trong tài khoản'")
+                self.assertIn("tài khoản 신한", page.inner_text("#late-text"))
+                page.select_option("#lang", "en")
+                self.assertNotIn("110-987-654321", page.content())
                 self.assertEqual(errors, [])
                 browser.close()
         finally:

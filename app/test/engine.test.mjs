@@ -306,3 +306,32 @@ test("evidence keeps separate amount and due lines so the UI can show both sourc
   assert.match(r.evidence.due_line, /2026\.12\.24/);
   assert.notEqual(r.evidence.amount_line, r.evidence.due_line);
 });
+
+test("auto-debit bills say keep the money in the account, not pay by (peer feedback)", () => {
+  const today = "2026-12-18";
+  const bill = (payLine) =>
+    ["SAMPLE 전기요금 고지서", "납기내 금액 48,320원 / 납기후 금액 49,770원", "납부기한 2026.12.26", payLine].join("\n");
+
+  const en = engine.analyzeBill(bill("자동이체 신한은행 110-123-456789"), { today, lang: "en" });
+  assert.equal(en.payment.method, "auto_debit");
+  assert.equal(en.advice.lateTitle, "Keep the money in your account");
+  assert.match(en.advice.late, /^Keep ₩48,320 in your 신한 account by 2026-12-26: this bill is paid by automatic debit\./);
+  assert.match(en.advice.late, /₩49,770 \(₩1,450 more\)/);
+  assert.doesNotMatch(en.advice.late, /Pay by/);
+  assert.doesNotMatch(en.advice.late, /110-123-456789/);
+
+  const zh = engine.analyzeBill(bill("자동이체 신한은행 110-123-456789"), { today, lang: "zh" });
+  assert.match(zh.advice.late, /신한/);
+  assert.match(zh.advice.late, /₩48,320/);
+  const vi = engine.analyzeBill(bill("자동이체 신한은행 110-123-456789"), { today, lang: "vi" });
+  assert.match(vi.advice.late, /tài khoản 신한/);
+
+  const noBank = engine.analyzeBill(bill("자동이체 계좌 110-123-456789"), { today, lang: "en" });
+  assert.match(noBank.advice.late, /^Keep ₩48,320 in your linked bank account by 2026-12-26/);
+  const card = engine.analyzeBill(bill("자동이체 신한카드 1234-****"), { today, lang: "en" });
+  assert.doesNotMatch(card.advice.late, /신한 account/);
+
+  const giro = engine.analyzeBill(bill("지로 납부 가능"), { today, lang: "en" });
+  assert.equal(giro.advice.lateTitle, undefined);
+  assert.match(giro.advice.late, /^Pay by 2026-12-26/);
+});

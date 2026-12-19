@@ -313,7 +313,20 @@
   function buildAdvice(result, lang) {
     const L = lang === "zh" || lang === "vi" ? lang : "en";
     const advice = { late: "", pay: "" };
-    if (result.late && result.due_date) {
+    if (result.late && result.due_date && result.payment && result.payment.method === "auto_debit") {
+      // Peer feedback (@mukesh, v4): an auto-debited bill is not "paid by" the user; the money just has to be there.
+      const amt = fmtWon(result.amount_krw);
+      const late = fmtWon(result.late.amount_krw);
+      const extra = fmtWon(result.late.extra_krw);
+      const due = result.due_date;
+      const bank = bankOf(result.payment.line);
+      advice.lateTitle = { en: "Keep the money in your account", zh: "请确保账户余额充足", vi: "Giữ đủ tiền trong tài khoản" }[L];
+      advice.late = {
+        en: `Keep ${amt} in your ${bank ? bank + " " : "linked bank "}account by ${due}: this bill is paid by automatic debit. If the debit fails, after the deadline the bill becomes ${late} (${extra} more).`,
+        zh: `请在 ${due} 前确保${bank ? bank + " " : "绑定的银行"}账户里至少有 ${amt}：这张账单会自动扣款。如果扣款失败，逾期后金额将变为 ${late}（多 ${extra}）。`,
+        vi: `Hãy để ít nhất ${amt} trong tài khoản ${bank || "ngân hàng đã liên kết"} trước ${due}: hóa đơn này được tự động trừ tiền. Nếu trừ tiền không thành công, sau hạn hóa đơn sẽ thành ${late} (thêm ${extra}).`,
+      }[L];
+    } else if (result.late && result.due_date) {
       const late = fmtWon(result.late.amount_krw);
       const extra = fmtWon(result.late.extra_krw);
       const due = result.due_date;
@@ -331,6 +344,29 @@
 
   function fmtWon(n) {
     return "₩" + Number(n).toLocaleString("en-US");
+  }
+
+  // Bank names as Korean bills print them, matched only on the auto-debit line (국민건강보험 is not a bank).
+  const BANKS = [
+    { name: "신한", re: /신한(?!\s*카드)/ },
+    { name: "KB국민", re: /KB\s*국민|국민\s*은행/ },
+    { name: "우리", re: /우리\s*은행/ },
+    { name: "하나", re: /하나\s*은행/ },
+    { name: "NH농협", re: /농협|NH\s*(?:농협|은행)/ },
+    { name: "IBK기업", re: /기업\s*은행|IBK/ },
+    { name: "카카오뱅크", re: /카카오\s*뱅크/ },
+    { name: "토스뱅크", re: /토스\s*뱅크/ },
+    { name: "케이뱅크", re: /케이\s*뱅크/ },
+    { name: "우체국", re: /우체국/ },
+    { name: "SC제일", re: /SC\s*제일|제일\s*은행/ },
+    { name: "새마을금고", re: /새마을\s*금고/ },
+    { name: "신협", re: /신협/ },
+    { name: "수협", re: /수협/ },
+  ];
+
+  function bankOf(line) {
+    for (const b of BANKS) if (b.re.test(String(line || ""))) return b.name;
+    return null;
   }
 
   function escapeQuote(line) {
