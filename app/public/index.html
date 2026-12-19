@@ -1,0 +1,109 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>ByWhen — know what to do, by when</title>
+    <link rel="stylesheet" href="./styles.css" />
+  </head>
+  <body>
+    <header class="topbar">
+      <div class="brand">
+        <span class="logo" aria-hidden="true">⏰</span>
+        <div>
+          <h1>ByWhen</h1>
+          <p class="tagline">Paste a Korean bill — get the amount, the due date and a reminder.</p>
+        </div>
+      </div>
+      <span class="badge" id="mode-badge">Local prototype · text only</span>
+    </header>
+
+    <main class="layout">
+      <section class="card input-card" aria-labelledby="input-title">
+        <h2 id="input-title">1. The bill text</h2>
+        <p class="hint">
+          Real photo/OCR is not wired in this local demo. Paste the bill text (or pick a synthetic sample below).
+          Nothing is uploaded, stored or logged.
+        </p>
+
+        <div class="samples" aria-label="Synthetic sample bills">
+          <button type="button" class="sample-btn" data-sample="maintenance">SAMPLE: apartment maintenance</button>
+          <button type="button" class="sample-btn" data-sample="phone">SAMPLE: phone bill</button>
+          <button type="button" class="sample-btn" data-sample="insurance">SAMPLE: health insurance</button>
+          <button type="button" class="sample-btn" data-sample="incomplete">SAMPLE: incomplete text</button>
+        </div>
+
+        <label class="sr-only" for="bill-text">Bill text</label>
+        <textarea id="bill-text" rows="10" placeholder="Example: 이번 달 납부금액 123,450원 / 납부기한 12월 26일"></textarea>
+
+        <div class="controls">
+          <label for="lang">Reply language</label>
+          <select id="lang">
+            <option value="en">English</option>
+            <option value="zh">中文</option>
+            <option value="vi">Tiếng Việt</option>
+          </select>
+          <button type="button" id="analyze-btn" class="primary">Read this bill</button>
+          <button type="button" id="clear-btn" class="ghost">Clear</button>
+        </div>
+      </section>
+
+      <section class="card result-card" aria-labelledby="result-title" aria-live="polite">
+        <h2 id="result-title">2. What I read</h2>
+        <div id="empty-state" class="empty">
+          <p>No bill parsed yet.</p>
+          <p class="hint">The trust receipt will show the exact line each number came from.</p>
+        </div>
+
+        <div id="result" hidden>
+          <div class="result-head">
+            <span id="status-pill" class="pill"></span>
+            <span id="bill-type" class="muted"></span>
+          </div>
+
+          <dl class="facts">
+            <div><dt>Amount</dt><dd id="fact-amount">—</dd></div>
+            <div><dt>Due date</dt><dd id="fact-due">—</dd></div>
+            <div><dt>Time left</dt><dd id="fact-days">—</dd></div>
+          </dl>
+
+          <div class="receipt" id="receipt">
+            <h3>Trust receipt</h3>
+            <p class="muted">Exact lines I read (account/phone numbers masked):</p>
+            <blockquote id="evidence-primary"></blockquote>
+            <details id="evidence-more">
+              <summary>All evidence lines</summary>
+              <ul id="evidence-list"></ul>
+            </details>
+          </div>
+
+          <div class="reply" id="reply-box">
+            <h3>Suggested reply</h3>
+            <p id="reply-text"></p>
+          </div>
+
+          <div class="confirm-row" id="confirm-row">
+            <label><input type="checkbox" id="confirm-check" /> I checked these numbers against my bill.</label>
+          </div>
+
+          <div class="reminder" id="reminder-box" hidden>
+            <h3>Reminder</h3>
+            <p id="reminder-text"></p>
+            <button type="button" id="ics-btn" class="primary">Download reminder (.ics)</button>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="foot">
+      <p>
+        Local prototype: deterministic parser only. No OCR, no Linq/iMessage sending, no accounts, no storage.
+        Supported text: KRW amounts (원, ₩, KRW), Korean/ISO/short dot dates. Unsupported or incomplete bills are
+        reported, never guessed. Sample bills are synthetic and watermarked SAMPLE.
+      </p>
+    </footer>
+
+    <script src="./engine.js"></script>
+    <script src="./app.js"></script>
+  </body>
+</html>

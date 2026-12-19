@@ -1,0 +1,110 @@
+[
+  {
+    "id": "eval-01-ko-power",
+    "lang": "ko",
+    "source_line": "이번 달 납부금액 123,450원 / 납부기한 12월 26일",
+    "expected_amount": 123450,
+    "expected_due": "2026-12-26",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-02-ko-won-prefix",
+    "lang": "ko",
+    "source_line": "납부하실 금액 ₩98,000, 기한 2026.12.31",
+    "expected_amount": 98000,
+    "expected_due": "2026-12-31",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-03-en-krw-prefix",
+    "lang": "en",
+    "source_line": "Amount due: KRW 7,800 / due 2027-01-05",
+    "expected_amount": 7800,
+    "expected_due": "2027-01-05",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-04-ko-total-and-year",
+    "lang": "ko",
+    "source_line": "합계 1,234,560 원 (전월 미납 0원 포함), 2027년 1월 10일까지",
+    "expected_amount": 1234560,
+    "expected_due": "2027-01-10",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-05-ko-bill-due-date",
+    "lang": "ko",
+    "source_line": "청구금액 45,210원 / 납기일 2026-12-28",
+    "expected_amount": 45210,
+    "expected_due": "2026-12-28",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-06-ko-discount-short-date",
+    "lang": "ko",
+    "source_line": "당월요금 56,700원 / 할인 -3,000원 / 12.26까지",
+    "expected_amount": 56700,
+    "expected_due": "2026-12-26",
+    "expected_window": true,
+    "expected_trusted": true
+  },
+  {
+    "id": "eval-07-ko-no-figures",
+    "lang": "ko",
+    "source_line": "관리비 납부 안내",
+    "expected_amount": null,
+    "expected_due": null,
+    "expected_window": false,
+    "expected_trusted": false
+  },
+  {
+    "id": "eval-08-ko-date-only",
+    "lang": "ko",
+    "source_line": "납부기한 12월 26일",
+    "expected_amount": null,
+    "expected_due": "2026-12-26",
+    "expected_window": true,
+    "expected_trusted": false
+  },
+  {
+    "id": "eval-09-ko-amount-only",
+    "lang": "ko",
+    "source_line": "이번 달 납부금액 123,450원",
+    "expected_amount": 123450,
+    "expected_due": null,
+    "expected_window": false,
+    "expected_trusted": false
+  },
+  {
+    "id": "eval-10-ko-invalid-date",
+    "lang": "ko",
+    "source_line": "2월 30일까지 50,000원",
+    "expected_amount": 50000,
+    "expected_due": null,
+    "expected_window": false,
+    "expected_trusted": false
+  },
+  {
+    "id": "eval-11-ko-past-date",
+    "lang": "ko",
+    "source_line": "과거 2025년 1월 5일 납부 80,000원",
+    "expected_amount": 80000,
+    "expected_due": "2025-01-05",
+    "expected_window": false,
+    "expected_trusted": false
+  },
+  {
+    "id": "eval-12-ko-too-far-future",
+    "lang": "ko",
+    "source_line": "미납금액 12,300원, 납부기한 2027-07-01",
+    "expected_amount": 12300,
+    "expected_due": "2027-07-01",
+    "expected_window": false,
+    "expected_trusted": false
+  }
+]

@@ -1,0 +1,120 @@
+"""Real-browser end-to-end test for the ByWhen local prototype.
+
+Starts app/server.mjs on a free local port, drives app/public in headless
+Chromium via Playwright, checks the full bill -> reply -> confirm -> .ics flow
+and the incomplete-bill path. Run: python -m unittest discover -s app/test -p "e2e_*.py" -v
+"""
+import os
+import pathlib
+import socket
+import subprocess
+import sys
+import time
+import unittest
+import urllib.request
+
+from playwright.sync_api import sync_playwright
+
+APP_DIR = pathlib.Path(__file__).resolve().parents[1]
+
+
+def free_port():
+    with socket.socket() as sock:
+        sock.bind(("127.0.0.1", 0))
+        return sock.getsockname()[1]
+
+
+def wait_health(base, timeout=8.0):
+    deadline = time.time() + timeout
+    last_err = None
+    while time.time() < deadline:
+        try:
+            with urllib.request.urlopen(base + "/api/health", timeout=1) as res:
+                if res.status == 200:
+                    return
+        except Exception as exc:  # server may still be starting
+            last_err = exc
+        time.sleep(0.1)
+    raise RuntimeError(f"server did not start: {last_err}")
+
+
+class BrowserFlowTests(unittest.TestCase):
+    def test_full_bill_flow_in_real_browser(self):
+        port = free_port()
+        env = dict(os.environ, PORT=str(port), HOST="127.0.0.1")
+        proc = subprocess.Popen(
+            ["node", "server.mjs"],
+            cwd=APP_DIR,
+            env=env,
+            stdout=subprocess.PIPE,
+            stderr=subprocess.STDOUT,
+            text=True,
+            encoding="utf-8",
+            errors="replace",
+        )
+        base = f"http://127.0.0.1:{port}"
+        try:
+            wait_health(base)
+            with sync_playwright() as p:
+                browser = p.chromium.launch(headless=True)
+                page = browser.new_page(accept_downloads=True)
+                errors = []
+                page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
+                page.on("console", lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" else None)
+                page.goto(base)
+                page.wait_for_function("document.getElementById('mode-badge').textContent.includes('Local server online')")
+
+                page.click('[data-sample="maintenance"]')
+                page.wait_for_selector("#result:not([hidden])")
+                self.assertEqual(page.inner_text("#status-pill"), "OK")
+                self.assertEqual(page.inner_text("#fact-amount"), "₩123,450")
+                self.assertEqual(page.inner_text("#fact-due"), "2026-12-26")
+                self.assertEqual(page.inner_text("#fact-days"), "8 days left")
+                self.assertIn("12월 26일", page.inner_text("#evidence-primary"))
+                page.click("#evidence-more summary")
+                receipt = page.inner_text("#receipt")
+                self.assertIn("Amount line: 이번 달 납부금액 123,450원", receipt)
+                self.assertIn("Due line: 납부기한 12월 26일", receipt)
+                self.assertNotIn("302-1234-5678-91", page.content())
+                reply = page.inner_text("#reply-text")
+                self.assertIn("₩123,450", reply)
+                self.assertIn("2026-12-26", reply)
+
+                page.select_option("#lang", "zh")
+                page.wait_for_function("document.getElementById('reply-text').textContent.includes('请确认')")
+                self.assertEqual(page.inner_text("#fact-amount"), "₩123,450")
+                page.select_option("#lang", "en")
+                page.wait_for_function("document.getElementById('reply-text').textContent.includes('This looks like')")
+
+                page.check("#confirm-check")
+                page.wait_for_selector("#reminder-box:not([hidden])")
+                self.assertIn("2026-12-23", page.inner_text("#reminder-text"))
+                with page.expect_download() as download_info:
+                    page.click("#ics-btn")
+                download = download_info.value
+                self.assertEqual(download.suggested_filename, "bywhen-reminder-2026-12-26.ics")
+                ics = pathlib.Path(download.path()).read_text(encoding="utf-8")
+                self.assertIn("BEGIN:VCALENDAR", ics)
+                self.assertIn("DTSTART;VALUE=DATE:20261226", ics)
+                self.assertIn("TRIGGER:-P3D", ics)
+                self.assertIn("UID:bywhen-2026-12-26-123450@local.prototype", ics)
+                self.assertIn("SUMMARY:Pay apartment maintenance bill ₩123\\,450 (due 2026-12-26)", ics)
+
+                page.click('[data-sample="incomplete"]')
+                page.wait_for_function("document.getElementById('status-pill').textContent === 'INCOMPLETE'")
+                self.assertTrue(page.locator("#confirm-row").is_hidden())
+                self.assertTrue(page.locator("#reminder-box").is_hidden())
+                self.assertEqual(page.locator("#fact-amount").inner_text(), "—")
+                self.assertEqual(page.locator("#fact-due").inner_text(), "—")
+                self.assertEqual(errors, [])
+                browser.close()
+        finally:
+            proc.terminate()
+            try:
+                proc.wait(timeout=5)
+            except subprocess.TimeoutExpired:
+                proc.kill()
+
+
+if __name__ == "__main__":
+    unittest.main()
