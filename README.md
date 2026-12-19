@@ -9,6 +9,9 @@ ByWhen answers the three questions a foreign resident in Korea actually has:
 2. **By when?** the due date and how many days are left
 3. **Can I trust it?** the exact Korean line each number came from (the "trust receipt"), with account and phone numbers masked
 
+It also tells you **how to pay** (auto-debit, virtual account, bank transfer, giro), warns you when the bill grows
+after the deadline (납기내 vs 납기후), and explains the Korean words on your bill.
+
 It replies in English, Chinese or Vietnamese, and after you confirm the numbers it gives you a calendar reminder 3 days
 before the due date.
 

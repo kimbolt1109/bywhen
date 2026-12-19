@@ -4,6 +4,12 @@
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>ByWhen — know what to do, by when</title>
+    <meta name="description" content="Paste a Korean bill. ByWhen tells you how much, by when, how to pay, and shows the exact Korean line it read. English, 中文, Tiếng Việt. Runs in your browser." />
+    <meta property="og:title" content="ByWhen — Korean bills, explained: how much, by when, how to pay" />
+    <meta property="og:description" content="For foreign residents in Korea. Paste a bill, get the amount, due date, late-fee warning and a calendar reminder. Nothing is uploaded." />
+    <meta property="og:type" content="website" />
+    <meta property="og:url" content="https://kimbolt1109.github.io/bywhen/" />
+    <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>⏰</text></svg>" />
     <link rel="stylesheet" href="./styles.css" />
   </head>
   <body>
@@ -12,21 +18,22 @@
         <span class="logo" aria-hidden="true">⏰</span>
         <div>
           <h1>ByWhen</h1>
-          <p class="tagline">Paste a Korean bill — get the amount, the due date and a reminder.</p>
+          <p class="tagline">Translators tell you what a Korean bill says. ByWhen tells you what to do, by when.</p>
         </div>
       </div>
-      <span class="badge" id="mode-badge">Local prototype · text only</span>
+      <span class="badge" id="mode-badge">Runs in your browser · nothing uploaded</span>
     </header>
 
     <main class="layout">
       <section class="card input-card" aria-labelledby="input-title">
         <h2 id="input-title">1. The bill text</h2>
         <p class="hint">
-          Real photo/OCR is not wired in this local demo. Paste the bill text (or pick a synthetic sample below).
-          Nothing is uploaded, stored or logged.
+          Paste the text of a Korean bill (copy it from the KakaoTalk or SMS notice, the e-bill, or type the key
+          lines), or try a sample. Nothing is uploaded, stored or logged.
         </p>
 
         <div class="samples" aria-label="Synthetic sample bills">
+          <button type="button" class="sample-btn" data-sample="electricity">SAMPLE: electricity (late fee)</button>
           <button type="button" class="sample-btn" data-sample="maintenance">SAMPLE: apartment maintenance</button>
           <button type="button" class="sample-btn" data-sample="phone">SAMPLE: phone bill</button>
           <button type="button" class="sample-btn" data-sample="insurance">SAMPLE: health insurance</button>
@@ -51,8 +58,8 @@
       <section class="card result-card" aria-labelledby="result-title" aria-live="polite">
         <h2 id="result-title">2. What I read</h2>
         <div id="empty-state" class="empty">
-          <p>No bill parsed yet.</p>
-          <p class="hint">The trust receipt will show the exact line each number came from.</p>
+          <p>No bill read yet.</p>
+          <p class="hint">Every number comes with the exact Korean line it came from, so you can check it yourself.</p>
         </div>
 
         <div id="result" hidden>
@@ -66,6 +73,11 @@
             <div><dt>Due date</dt><dd id="fact-due">—</dd></div>
             <div><dt>Time left</dt><dd id="fact-days">—</dd></div>
           </dl>
+
+          <div class="alert late" id="late-box" hidden>
+            <h3 id="late-title">Pay on time</h3>
+            <p id="late-text"></p>
+          </div>
 
           <div class="receipt" id="receipt">
             <h3>Trust receipt</h3>
@@ -82,8 +94,20 @@
             <p id="reply-text"></p>
           </div>
 
+          <div class="pay" id="pay-box" hidden>
+            <h3 id="pay-title">How to pay</h3>
+            <p id="pay-text"></p>
+            <p class="muted small">From the line: <span id="pay-line" lang="ko"></span></p>
+          </div>
+
+          <div class="terms" id="terms-box" hidden>
+            <h3 id="terms-title">Korean words on this bill</h3>
+            <ul id="terms-list"></ul>
+          </div>
+
           <div class="confirm-row" id="confirm-row">
             <label><input type="checkbox" id="confirm-check" /> I checked these numbers against my bill.</label>
+            <button type="button" id="copy-btn" class="ghost">Copy summary</button>
           </div>
 
           <div class="reminder" id="reminder-box" hidden>
@@ -97,9 +121,10 @@
 
     <footer class="foot">
       <p>
-        Local prototype: deterministic parser only. No OCR, no Linq/iMessage sending, no accounts, no storage.
-        Supported text: KRW amounts (원, ₩, KRW), Korean/ISO/short dot dates. Unsupported or incomplete bills are
-        reported, never guessed. Sample bills are synthetic and watermarked SAMPLE.
+        ByWhen v2 · free, no login. Reads amounts in won (원, ₩, KRW) and Korean, ISO and short dates; prefers the
+        on-time amount (납기내) over the late amount (납기후); spots auto-debit, virtual-account, giro and bank-transfer
+        payment lines. If the amount or due date is missing it says so and never guesses. Sample bills are synthetic.
+        <a href="https://github.com/kimbolt1109/bywhen">Source and ship log</a>
       </p>
     </footer>
 

@@ -121,6 +121,79 @@ test("replies exist in English, Chinese and Vietnamese", () => {
   assert.match(vi, /vui lòng xác nhận/i);
 });
 
+test("on-time amount wins over the late amount, and the late fee is reported", () => {
+  const text = [
+    "SAMPLE 전기요금 고지서",
+    "사용기간 2026.11.01~2026.11.30",
+    "납기내 금액 48,520원 / 납기후 금액 49,970원",
+    "납부기한 2026.12.24",
+  ].join("\n");
+  const r = engine.analyzeBill(text, { today: "2026-12-18", lang: "en" });
+  assert.equal(r.status, "ok");
+  assert.equal(r.bill_type, "electricity");
+  assert.equal(r.amount_krw, 48520);
+  assert.equal(r.due_date, "2026-12-24");
+  assert.deepEqual([r.late.amount_krw, r.late.extra_krw], [49970, 1450]);
+  assert.match(r.advice.late, /Pay by 2026-12-24/);
+  assert.match(r.advice.late, /₩49,970/);
+  assert.match(r.advice.late, /₩1,450 more/);
+});
+
+test("late amount on its own line does not win, usage period is not the due date", () => {
+  const text = [
+    "관리비 납부 안내",
+    "사용기간 12월 1일 ~ 12월 31일",
+    "납부할 금액 210,000원",
+    "납기후 연체료 포함 214,200원",
+    "납부기한 2027.01.25",
+  ].join("\n");
+  const r = engine.analyzeBill(text, { today: "2026-12-18", lang: "en" });
+  assert.equal(r.amount_krw, 210000);
+  assert.equal(r.due_date, "2027-01-25");
+  assert.equal(r.late.amount_krw, 214200);
+  assert.equal(r.late.extra_krw, 4200);
+});
+
+test("arrears included in a total still pick the total", () => {
+  const r = engine.analyzeBill("당월 요금 50,000원\n총 청구금액 62,000원 (미납 12,000원 포함)\n납부기한 12월 28일", {
+    today: "2026-12-18",
+    lang: "en",
+  });
+  assert.equal(r.amount_krw, 62000);
+  assert.equal(r.late, null);
+});
+
+test("payment method is detected with the right priority and an ad is ignored", () => {
+  const today = "2026-12-18";
+  const pay = (t) => engine.analyzeBill(t, { today, lang: "en" }).payment;
+  assert.equal(pay("청구금액 56,700원\n납부마감일 2026.12.28\n자동이체 계좌 110-123-456789").method, "auto_debit");
+  assert.equal(pay("합계 148,320원\n납부기한 2027년 1월 10일\n가상계좌 302-1234-5678-91").method, "virtual_account");
+  assert.equal(pay("납부금액 123,450원\n납부기한 12월 26일\n납부계좌: 302-1234-5678-91").method, "bank_transfer");
+  assert.equal(pay("지로 납부 33,000원 12월 30일까지").method, "giro");
+  const ad = pay("납부금액 33,000원 12월 30일까지\n지금 자동이체 신청 시 1% 할인");
+  assert.ok(ad === null || ad.method !== "auto_debit", JSON.stringify(ad));
+  assert.equal(pay("이번 달 납부금액 123,450원 / 납부기한 12월 26일"), null);
+});
+
+test("payment hint and glossary exist in all three languages, account numbers stay masked", () => {
+  const text = "건강보험료 고지서\n납기내 합계 148,320원\n납부기한 2027년 1월 10일\n가상계좌 302-1234-5678-91 (예금주: 국민건강보험공단)";
+  for (const lang of ["en", "zh", "vi"]) {
+    const r = engine.analyzeBill(text, { today: "2026-12-18", lang });
+    assert.equal(r.payment.method, "virtual_account", lang);
+    assert.ok(r.advice.pay.includes("가상계좌"), lang);
+    assert.ok(!r.payment.line.includes("302-1234-5678-91"), lang);
+    const kos = r.terms.map((t) => t.ko);
+    for (const k of ["고지서", "납기내", "합계", "납부기한", "가상계좌", "예금주"]) assert.ok(kos.includes(k), `${lang} ${k}`);
+    for (const t of r.terms) assert.ok(t[lang] && t[lang].length > 1, `${lang} ${t.ko}`);
+  }
+});
+
+test("'late' inside an English word does not mark an amount as late", () => {
+  const r = engine.analyzeBill("Calculated total KRW 20,000, due 2026-12-30", { today: "2026-12-18", lang: "en" });
+  assert.equal(r.amount_krw, 20000);
+  assert.equal(r.late, null);
+});
+
 test("addDays works across month and year boundaries", () => {
   assert.equal(engine.addDays("2026-12-28", 7), "2027-01-04");
   assert.equal(engine.addDays("2026-12-26", -3), "2026-12-23");

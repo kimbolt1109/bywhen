@@ -66,9 +66,9 @@ class StaticBundleTests(unittest.TestCase):
                     errors = []
                     page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
                     page.on("console", lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" else None)
-                    page.goto(base)
+                    page.goto(base + "/?today=2026-12-18")
                     page.wait_for_function(
-                        "document.getElementById('mode-badge').textContent.includes('Static mode')"
+                        "document.getElementById('mode-badge').textContent.includes('Runs in your browser')"
                     )
                     page.click('[data-sample="maintenance"]')
                     page.wait_for_selector("#result:not([hidden])")

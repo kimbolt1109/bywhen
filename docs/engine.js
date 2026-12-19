@@ -26,6 +26,71 @@
   const ACCOUNT_RE = /\b\d{2,6}(?:-\d{2,8}){2,4}\b/g;
   const ISO_DATE_RE = /^20\d{2}-\d{1,2}-\d{1,2}$/;
 
+  // Words just before an amount that mark it as the amount to pay on time.
+  const ON_TIME_RE = /납기\s*내|납부할\s*금액|납부\s*하실\s*금액|납부\s*금액|청구\s*금액|합\s*계|총\s*(?:청구|납부)?\s*금액|당월\s*(?:요금|청구|부과)|이번\s*달|결제\s*(?:할\s*)?금액|amount\s*due|total/i;
+  // Amount after the due date (late amount) or a late fee.
+  const LATE_RE = /납기\s*후|연체|가산금|after\s*due|\blate\b/i;
+  // Amounts that are parts, history or discounts rather than the bill total.
+  const AMOUNT_NOISE_RE = /전월|지난\s*달|미납|할인|사용량|부가세|공급가|기본료|단가|포인트|적립|-\s*$/;
+  // Lines whose date is not the payment deadline.
+  const NOT_DUE_RE = /사용\s*기간|이용\s*기간|청구\s*기간|검침|발행\s*일|작성\s*일|고지\s*일|~|∼|부터/;
+  const ON_TIME_DUE_RE = /납기\s*내/;
+  const LATE_DUE_RE = /납기\s*후|연체/;
+
+  const PAY_METHODS = [
+    { id: "auto_debit", re: /자동\s*(?:이체|납부)/, skip: /신청|할인|혜택|권유/ },
+    { id: "virtual_account", re: /가상\s*계좌/ },
+    { id: "bank_transfer", re: /납부\s*계좌|입금\s*계좌|계좌\s*이체/ },
+    { id: "giro", re: /지로/ },
+    { id: "card", re: /카드\s*(?:납부|결제)|신용\s*카드/ },
+  ];
+
+  const PAY_HINTS = {
+    auto_debit: {
+      en: "Paid automatically (자동이체): the money is taken from your linked bank account. Keep enough balance there before the due date.",
+      zh: "自动扣款（자동이체）：费用会从绑定的银行账户自动扣除。请在到期日前确保账户余额充足。",
+      vi: "Tự động trừ tiền (자동이체): tiền được trừ từ tài khoản ngân hàng đã liên kết. Hãy để đủ số dư trước ngày đến hạn.",
+    },
+    virtual_account: {
+      en: "Pay by bank transfer to the virtual account (가상계좌) printed on the bill. It is an account made just for this bill.",
+      zh: "请向账单上印的虚拟账户（가상계좌）转账。这是专为这张账单开设的账户。",
+      vi: "Chuyển khoản vào tài khoản ảo (가상계좌) in trên hóa đơn. Đây là tài khoản dành riêng cho hóa đơn này.",
+    },
+    bank_transfer: {
+      en: "Pay by bank transfer to the account printed on the bill. Check the account holder name (예금주) before you send.",
+      zh: "请向账单上印的账户转账。汇款前请核对户名（예금주）。",
+      vi: "Chuyển khoản vào tài khoản in trên hóa đơn. Kiểm tra tên chủ tài khoản (예금주) trước khi chuyển.",
+    },
+    giro: {
+      en: "This is a giro bill (지로): pay it at a bank, at an ATM, or online with the giro number printed on the slip.",
+      zh: "这是 Giro 缴费单（지로）：可在银行、ATM 或网上用单据上的 Giro 号码缴费。",
+      vi: "Đây là hóa đơn giro (지로): thanh toán tại ngân hàng, ATM hoặc trực tuyến bằng mã giro in trên phiếu.",
+    },
+    card: {
+      en: "The bill mentions card payment (카드).",
+      zh: "账单上提到可以刷卡付款（카드）。",
+      vi: "Hóa đơn có nhắc đến thanh toán bằng thẻ (카드).",
+    },
+  };
+
+  const TERMS = [
+    { ko: "납부기한", re: /납부\s*기한/, en: "payment deadline", zh: "缴费期限", vi: "hạn nộp tiền" },
+    { ko: "납기내", re: /납기\s*내/, en: "amount if paid on time", zh: "按期缴纳的金额", vi: "số tiền nếu trả đúng hạn" },
+    { ko: "납기후", re: /납기\s*후/, en: "amount if paid late (includes a late fee)", zh: "逾期缴纳的金额（含滞纳金）", vi: "số tiền nếu trả trễ (gồm phí trễ hạn)" },
+    { ko: "청구금액", re: /청구\s*금액/, en: "amount billed", zh: "账单金额", vi: "số tiền được tính" },
+    { ko: "납부금액", re: /납부\s*금액/, en: "amount to pay", zh: "应缴金额", vi: "số tiền cần nộp" },
+    { ko: "합계", re: /합\s*계/, en: "total", zh: "合计", vi: "tổng cộng" },
+    { ko: "자동이체", re: /자동\s*이체/, en: "automatic bank debit", zh: "自动扣款", vi: "tự động trừ tiền tài khoản" },
+    { ko: "가상계좌", re: /가상\s*계좌/, en: "virtual account made just for this bill", zh: "此账单专用的虚拟账户", vi: "tài khoản ảo dành riêng cho hóa đơn này" },
+    { ko: "예금주", re: /예금주/, en: "account holder name", zh: "账户户名", vi: "tên chủ tài khoản" },
+    { ko: "연체료", re: /연체\s*료|가산금/, en: "late fee", zh: "滞纳金", vi: "phí trễ hạn" },
+    { ko: "미납", re: /미납/, en: "unpaid amount from before", zh: "以前未缴的金额", vi: "số tiền chưa nộp từ trước" },
+    { ko: "관리비", re: /관리비/, en: "apartment maintenance fee", zh: "物业管理费", vi: "phí quản lý chung cư" },
+    { ko: "사용기간", re: /사용\s*기간/, en: "usage period (not the due date)", zh: "使用期间（不是缴费期限）", vi: "kỳ sử dụng (không phải hạn nộp)" },
+    { ko: "지로", re: /지로/, en: "giro bill-payment slip", zh: "Giro 缴费单", vi: "phiếu thanh toán giro" },
+    { ko: "고지서", re: /고지서/, en: "bill / payment notice", zh: "缴费通知单", vi: "giấy báo thanh toán" },
+  ];
+
   const BILL_TYPES = [
     { id: "maintenance", re: /관리비|아파트|입주민|관리사무소/, en: "apartment maintenance bill", zh: "公寓管理费账单", vi: "hóa đơn phí quản lý chung cư" },
     { id: "electricity", re: /전기\s*요금|한국전력|전력량/, en: "electricity bill", zh: "电费账单", vi: "hóa đơn tiền điện" },
@@ -151,17 +216,57 @@
     return { id: "bill", re: null, en: "bill", zh: "账单", vi: "hóa đơn" };
   }
 
-  function pickAmount(lines) {
-    let max = null;
-    let line = null;
-    for (const l of lines) {
-      const v = parseAmount(l);
-      if (v !== null && (max === null || v > max)) {
-        max = v;
-        line = l;
+  // Every amount in a line, with the text just before it (back to the previous amount).
+  function amountCandidates(line) {
+    const found = [];
+    for (const re of [AMOUNT_SUFFIX_RE, AMOUNT_PREFIX_RE]) {
+      re.lastIndex = 0;
+      let m;
+      while ((m = re.exec(line)) !== null) {
+        found.push({ value: parseInt(m[1].replace(/,/g, ""), 10), start: m.index, end: m.index + m[0].length });
       }
     }
-    return max === null ? null : { value: max, line: line };
+    found.sort(function (a, b) { return a.start - b.start || b.end - a.end; });
+    const out = [];
+    for (const c of found) {
+      const prev = out[out.length - 1];
+      if (prev && c.start < prev.end && c.value === prev.value) continue;
+      out.push(c);
+    }
+    let prevEnd = 0;
+    for (const c of out) {
+      c.context = line.slice(Math.max(prevEnd, c.start - 24), c.start);
+      prevEnd = Math.max(prevEnd, c.end);
+    }
+    return out;
+  }
+
+  function scoreAmount(c, line) {
+    const late = LATE_RE.test(c.context);
+    const onTime = ON_TIME_RE.test(c.context);
+    let score = 0;
+    if (late) score -= 6;
+    if (onTime) score += 3;
+    if (AMOUNT_NOISE_RE.test(c.context)) score -= 3;
+    if (!late && !onTime && ON_TIME_RE.test(line) && !LATE_RE.test(line)) score += 1;
+    return { score: score, late: late };
+  }
+
+  // The amount to pay on time; the largest late amount is kept separately.
+  function pickAmount(lines) {
+    let best = null;
+    let late = null;
+    for (const l of lines) {
+      for (const c of amountCandidates(l)) {
+        const s = scoreAmount(c, l);
+        if (s.late && (late === null || c.value > late.value)) late = { value: c.value, line: l };
+        const better =
+          best === null || s.score > best.score || (s.score === best.score && c.value > best.value);
+        if (better) best = { value: c.value, line: l, score: s.score, late: s.late };
+      }
+    }
+    if (best === null) return null;
+    return { value: best.value, line: best.line, late: late && !best.late && late.value > best.value ? late : null };
   }
 
   function pickDue(lines, today) {
@@ -174,6 +279,8 @@
       let score = 0;
       if (DUE_KEYWORD_RE.test(l)) score += 2;
       if (dueInWindow(due, today)) score += 1;
+      if (LATE_DUE_RE.test(l) && !ON_TIME_DUE_RE.test(l)) score -= 4;
+      if (NOT_DUE_RE.test(l)) score -= 3;
       // deterministic tie-break: earlier line wins
       if (best === null || score > bestScore) {
         best = { value: due, line: l };
@@ -181,6 +288,45 @@
       }
     }
     return best;
+  }
+
+  function detectPayment(lines) {
+    for (const m of PAY_METHODS) {
+      for (const l of lines) {
+        if (m.re.test(l) && !(m.skip && m.skip.test(l))) return { method: m.id, line: escapeQuote(l) };
+      }
+    }
+    return null;
+  }
+
+  function findTerms(text) {
+    const hits = [];
+    for (const t of TERMS) {
+      const m = t.re.exec(text);
+      if (m) hits.push({ at: m.index, term: { ko: t.ko, en: t.en, zh: t.zh, vi: t.vi } });
+    }
+    hits.sort(function (a, b) { return a.at - b.at; });
+    return hits.slice(0, 8).map(function (h) { return h.term; });
+  }
+
+  // Short, actionable advice lines in the reply language: late-fee warning and how to pay.
+  function buildAdvice(result, lang) {
+    const L = lang === "zh" || lang === "vi" ? lang : "en";
+    const advice = { late: "", pay: "" };
+    if (result.late && result.due_date) {
+      const late = fmtWon(result.late.amount_krw);
+      const extra = fmtWon(result.late.extra_krw);
+      const due = result.due_date;
+      advice.late = {
+        en: `Pay by ${due} to avoid the late amount: after the deadline the bill becomes ${late} (${extra} more).`,
+        zh: `请在 ${due} 前付款：逾期后金额将变为 ${late}（多 ${extra}）。`,
+        vi: `Hãy trả trước ${due}: sau hạn, hóa đơn sẽ thành ${late} (thêm ${extra}).`,
+      }[L];
+    }
+    if (result.payment && PAY_HINTS[result.payment.method]) {
+      advice.pay = PAY_HINTS[result.payment.method][L];
+    }
+    return advice;
   }
 
   function fmtWon(n) {
@@ -278,9 +424,16 @@
       today: today,
       evidence: evidence,
       reminder_date: due && status === "ok" ? addDays(due.value, -3) : null,
+      late: amount && amount.late
+        ? { amount_krw: amount.late.value, extra_krw: amount.late.value - amount.value, line: escapeQuote(amount.late.line) }
+        : null,
+      payment: detectPayment(lines),
+      terms: findTerms(source),
       reply: "",
+      advice: { late: "", pay: "" },
     };
     result.reply = buildReply(result, lang);
+    result.advice = buildAdvice(result, lang);
     return result;
   }
 
@@ -292,6 +445,7 @@
     mask: mask,
     detectBillType: detectBillType,
     analyzeBill: analyzeBill,
+    buildAdvice: buildAdvice,
     addDays: addDays,
     daysBetween: daysBetween,
     todayIso: todayIso,

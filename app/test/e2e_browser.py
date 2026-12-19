@@ -61,7 +61,7 @@ class BrowserFlowTests(unittest.TestCase):
                 errors = []
                 page.on("pageerror", lambda exc: errors.append(f"pageerror: {exc}"))
                 page.on("console", lambda msg: errors.append(f"console: {msg.text}") if msg.type == "error" else None)
-                page.goto(base)
+                page.goto(base + "/?today=2026-12-18")
                 page.wait_for_function("document.getElementById('mode-badge').textContent.includes('Local server online')")
 
                 page.click('[data-sample="maintenance"]')
@@ -106,6 +106,25 @@ class BrowserFlowTests(unittest.TestCase):
                 self.assertTrue(page.locator("#reminder-box").is_hidden())
                 self.assertEqual(page.locator("#fact-amount").inner_text(), "—")
                 self.assertEqual(page.locator("#fact-due").inner_text(), "—")
+
+                page.click('[data-sample="electricity"]')
+                page.wait_for_function("document.getElementById('fact-amount').textContent === '₩48,520'")
+                self.assertEqual(page.inner_text("#fact-due"), "2026-12-24")
+                self.assertTrue(page.locator("#late-box").is_visible())
+                late = page.inner_text("#late-text")
+                self.assertIn("₩49,970", late)
+                self.assertIn("₩1,450", late)
+                self.assertTrue(page.locator("#pay-box").is_visible())
+                self.assertIn("지로", page.inner_text("#pay-text"))
+                terms = page.inner_text("#terms-list")
+                for ko in ("납기내", "납기후", "사용기간", "납부기한"):
+                    self.assertIn(ko, terms)
+
+                page.click('[data-sample="phone"]')
+                page.wait_for_function("document.getElementById('fact-amount').textContent === '₩56,700'")
+                self.assertTrue(page.locator("#late-box").is_hidden())
+                self.assertIn("자동이체", page.inner_text("#pay-text"))
+                self.assertNotIn("110-123-456789", page.content())
                 self.assertEqual(errors, [])
                 browser.close()
         finally:
