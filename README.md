@@ -2,6 +2,8 @@
 
 **Translators tell you what a Korean bill says. ByWhen tells you what to do, by when.**
 
+Try it: https://kimbolt1109.github.io/bywhen/ · 49-second demo video: https://youtu.be/drJnumHM7Gk
+
 Paste the text of a Korean bill (apartment maintenance fee, phone bill, health insurance, utilities, local tax), or
 take a photo of the paper bill. ByWhen answers the three questions a foreign resident in Korea actually has:
 
